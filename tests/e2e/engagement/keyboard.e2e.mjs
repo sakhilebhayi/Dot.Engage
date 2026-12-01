@@ -41,7 +41,7 @@ try {
     await walk(owner, 'owner desk', '/dashboard');
     await walk(owner, 'owner agreement', `/e/${REF}`);
 
-    php(`$e = App\\Models\\Engagement::withoutGlobalScopes()->where('reference', '${REF}')->first(); $p = $e->participants()->where('email', 'thandi@karoofresh.example')->first(); app(App\\Services\\Engage\\EngagementService::class)->resendInvitation($e, $p, App\\Support\\Engage\\Actor::system('qa'), 'QA');`);
+    php(`$e = App\\Models\\Engagement::withoutGlobalScopes()->where('reference', '${REF}')->first(); $p = $e->participants()->where('email', 'thandi@karoofresh.example')->first(); app(App\\Services\\Engage\\EngagementService::class)->resendInvitation($e, $p, App\\Support\\Engage\\Actor::system('qa'), 'QA'); $p->forceFill(['otp_sent_at' => null])->save();`); // the page sweep asked this address for a code moments ago; clear the resend wait so this walk gets its own code
     const invite = await latestJoinLink();
     const guest = await (await browser.newContext()).newPage();
     await walk(guest, 'invitation', invite.replace(BASE, ''));
