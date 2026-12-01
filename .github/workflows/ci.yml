@@ -4,7 +4,8 @@ name: CI
 # before anything is shipped. One required check, "Quality gate", sums it up.
 #
 # What gates and what only informs:
-#   gates:   the PHP test suite, Pint (code style), the frontend build and a
+#   gates:   the PHP test suite, Pint (code style), the browser accessibility and
+#            keyboard checks (EA-6), the frontend build and a
 #            check that the build's manifest contains every entry the views ask
 #            for (the missing-manifest 500 that broke the Dot.Projects login pages on 2026-10-17).
 #   informs: composer and npm audit, and PHPStan. They warn instead of blocking:
@@ -157,14 +158,89 @@ jobs:
         continue-on-error: true
         run: npm audit --audit-level=moderate || echo "::warning::npm audit reports advisories in build tooling (not blocking)"
 
+  # EA-6 (A-02): the rendered pages, in a real browser. axe (WCAG 2 A/AA and best practice), horizontal overflow and
+  # console errors on 27 pages (owner, public, the invited person's screens and the meeting room) at 390, 768 and
+  # 1440 px in light and dark, then a keyboard walk of the screens an invited person uses. Blocks the gate.
+  browser:
+    name: Accessibility and keyboard (browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+          extensions: mbstring, intl, sqlite3, pdo_sqlite, bcmath, gd, zip, xml, fileinfo, sodium
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install and build
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          npm ci --no-audit --no-fund
+          npm run build
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Browser tools (Playwright and axe-core, outside the app's dependencies)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.49.1 axe-core@4.10.2
+          npx playwright install --with-deps chromium
+
+      - name: Seed and serve
+        run: |
+          export E2E_DB="$RUNNER_TEMP/engage-e2e.sqlite" E2E_LOG="$RUNNER_TEMP/engage-e2e.log"
+          touch "$E2E_DB" "$E2E_LOG"
+          DB_DATABASE="$E2E_DB" php artisan migrate --force -q
+          DB_DATABASE="$E2E_DB" LOG_STACK=single LOG_FILE="$E2E_LOG" QUEUE_CONNECTION=sync MAIL_MAILER=log php artisan db:seed --class=EngageDemoSeeder --force -q
+          DB_DATABASE="$E2E_DB" LOG_STACK=single LOG_FILE="$E2E_LOG" APP_URL=http://127.0.0.1:8782 QUEUE_CONNECTION=sync MAIL_MAILER=log \
+            SESSION_DRIVER=file CACHE_STORE=file DOTSSO_ENABLED=false PHP_CLI_SERVER_WORKERS=4 \
+            nohup php artisan serve --port=8782 > "$RUNNER_TEMP/serve.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fs -o /dev/null http://127.0.0.1:8782/up && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/serve.log"; exit 1
+
+      - name: Accessibility, overflow and console sweep
+        env:
+          E2E_DB: ${{ runner.temp }}/engage-e2e.sqlite
+          E2E_LOG: ${{ runner.temp }}/engage-e2e.log
+          E2E_BASE: http://127.0.0.1:8782
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/pw
+          QA_OUT: ${{ runner.temp }}/qa
+        run: E2E_APP="$PWD" node tests/e2e/engagement/qa.e2e.mjs
+
+      - name: Keyboard walk
+        env:
+          E2E_DB: ${{ runner.temp }}/engage-e2e.sqlite
+          E2E_LOG: ${{ runner.temp }}/engage-e2e.log
+          E2E_BASE: http://127.0.0.1:8782
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/pw
+        run: E2E_APP="$PWD" node tests/e2e/engagement/keyboard.e2e.mjs
+
+      - name: Keep the screenshots when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-screenshots
+          path: ${{ runner.temp }}/qa
+          retention-days: 7
+
   gate:
     name: Quality gate (all checks must pass)
     runs-on: ubuntu-latest
-    needs: [tests, assets]
+    needs: [tests, assets, browser]
     if: always()
     steps:
-      - name: Require tests and assets to have passed
+      - name: Require tests, assets and the browser checks to have passed
         run: |
-          echo "tests:  ${{ needs.tests.result }}"
-          echo "assets: ${{ needs.assets.result }}"
-          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ]
+          echo "tests:   ${{ needs.tests.result }}"
+          echo "assets:  ${{ needs.assets.result }}"
+          echo "browser: ${{ needs.browser.result }}"
+          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ] && [ "${{ needs.browser.result }}" = "success" ]

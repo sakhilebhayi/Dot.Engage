@@ -4,12 +4,12 @@
     </x-slot>
 
     <x-slot name="description">
-        {{ __('Remove your account and its data for good.') }}
+        {{ __('Close your account for good.') }}
     </x-slot>
 
     <x-slot name="content">
         <p class="prose-sm danger-note">
-            {{ __('Deleting your account removes it and its data permanently. Download anything you want to keep first.') }}
+            {{ __('Your account goes, and so does any business only you own (unless it holds signed agreements that must be kept). Engagements and agreements you worked on in other businesses stay with those businesses. Download your information first if you want a copy.') }}
         </p>
 
         <div class="page-actions" style="margin-top:16px">
@@ -24,7 +24,7 @@
             </x-slot>
 
             <x-slot name="content">
-                {{ __('This removes your account and its data permanently and cannot be undone. Enter your password to confirm.') }}
+                {{ __('This closes your account and cannot be undone. Your work in other businesses stays with them. Enter your password to confirm.') }}
 
                 <div class="field" x-data="{}" x-on:confirming-delete-user.window="setTimeout(() => $refs.password.focus(), 250)">
                     <label for="delete_password">{{ __('Password') }}</label>

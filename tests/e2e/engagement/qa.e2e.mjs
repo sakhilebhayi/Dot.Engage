@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { launch, BASE, login, php, LOG, latestJoinLink, joinWithCode } from './lib.mjs';
+// EA-6: the guest screens (invitation, code, agreement, discussion, signing) and the meeting room are swept too.
 
 const req = createRequire(path.join(process.env.PLAYWRIGHT_DIR || process.cwd(), 'noop.js'));
 const axeSource = fs.readFileSync(req.resolve('axe-core/axe.min.js'), 'utf8');
-const OUT = '/tmp/engage-qa'; fs.mkdirSync(OUT, { recursive: true });
+const OUT = process.env.QA_OUT || '/tmp/engage-qa'; fs.mkdirSync(OUT, { recursive: true });
 const REF = process.env.E2E_REF || 'ENG-2026-00001';
 const pages = [
     ['desk', '/dashboard'], ['engagements', '/engagements'], ['create', '/engagements/create'],
@@ -50,8 +51,18 @@ async function sweep(ctx, list, who) {
 try {
     const oc = await browser.newContext(); const op = await oc.newPage();
     await login(op, 'owner@demo.test'); const ownerState = await oc.storageState();
-    await sweep({ __state: ownerState }, pages, 'owner');
-    await sweep({ __state: undefined }, publicPages, 'guest');
+    const roomKey = php(`$e = App\\Models\\Engagement::withoutGlobalScopes()->where('reference', '${REF}')->first(); echo App\\Models\\Meeting::firstOrCreate(['engagement_id' => $e->id, 'title' => 'QA room'], ['kind' => 'instant', 'status' => 'live', 'provider' => 'native', 'room_key' => Illuminate\\Support\\Str::random(32), 'scheduled_for' => now(), 'duration_minutes' => 45])->room_key;`).split('\n').pop();
+    await sweep({ __state: ownerState }, [...pages, ['meeting-room', `/meetings/${roomKey}`]], 'owner');
+
+    // A fresh invitation for the seeded outside party, written to the mail log this run reads.
+    php(`$e = App\\Models\\Engagement::withoutGlobalScopes()->where('reference', '${REF}')->first(); $p = $e->participants()->where('email', 'thandi@karoofresh.example')->first(); app(App\\Services\\Engage\\EngagementService::class)->resendInvitation($e, $p, App\\Support\\Engage\\Actor::system('qa'), 'QA');`);
+    const invite = await latestJoinLink();
+    await sweep({ __state: undefined }, [...publicPages, ['join', invite.replace(BASE, '')]], 'guest');
+
+    const gc = await browser.newContext(); const gp = await gc.newPage();
+    await joinWithCode(gp, invite, 'thandi@karoofresh.example');
+    const guestState = await gc.storageState();
+    await sweep({ __state: guestState }, [['g-agreement', `/e/${REF}`], ['g-discussion', `/e/${REF}/discussion`], ['g-signing', `/e/${REF}/signing`], ['g-meeting-room', `/meetings/${roomKey}`]], 'invited');
 } finally {
     await browser.close();
 }
