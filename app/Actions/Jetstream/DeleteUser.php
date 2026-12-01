@@ -4,6 +4,7 @@ namespace App\Actions\Jetstream;
 
 use App\Models\Team;
 use App\Models\User;
+use App\Support\Engage\RetainedRecords;
 use Illuminate\Support\Facades\DB;
 use Laravel\Jetstream\Contracts\DeletesTeams;
 use Laravel\Jetstream\Contracts\DeletesUsers;
@@ -17,10 +18,15 @@ class DeleteUser implements DeletesUsers
 
     /**
      * Delete the given user.
+     *
+     * Engagements, documents and agreements the person created in a business they do not own stay with that business:
+     * they move to its owner first (EA-1, D-01). A business the person owns goes through DeleteTeam, which refuses while it
+     * holds signed agreements inside the retention period. User::deleting re-checks that nothing would cascade.
      */
     public function delete(User $user): void
     {
         DB::transaction(function () use ($user) {
+            RetainedRecords::reassign($user);
             $this->deleteTeams($user);
             $user->deleteProfilePhoto();
             $user->tokens->each->delete();

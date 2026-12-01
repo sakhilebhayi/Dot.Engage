@@ -305,6 +305,16 @@ class SigningController extends Controller
         abort_unless($path && Storage::disk('contracts')->exists($path), 404);
         $bytes = Storage::disk('contracts')->get($path);
 
+        // Serve a signed file only if it is still the file that was sealed (EA-1, S-19).
+        $expected = match ($kind) {
+            'final' => $envelope->final_sha256, 'certificate' => $envelope->certificate_sha256, 'evidence' => $envelope->evidence_sha256,
+        };
+        if (! $expected || ! hash_equals((string) $expected, hash('sha256', (string) $bytes))) {
+            report(new RuntimeException('Stored '.$kind.' file for envelope '.$envelope->id.' does not match its recorded hash.'));
+            $this->audit->record($engagement, 'document.integrity_failed', $access->actor($request), $envelope, ['kind' => $kind]);
+            abort(409, 'The stored copy no longer matches the sealed record, so it was not sent. This has been recorded in the engagement history.');
+        }
+
         $key = 'engage.dl.'.$envelope->id.'.'.$kind.'.'.($access->participant?->id ?? 'u'.$access->user?->id);
         if (Cache::add($key, 1, 600)) {
             $this->audit->record($engagement, 'document.downloaded', $access->actor($request), $envelope, ['kind' => $kind]);

@@ -2,15 +2,18 @@
 
 namespace App\Services\Engage;
 
+use App\Jobs\AnnounceAgreementCompleted;
 use App\Models\Contract;
 use App\Models\ContractVersion;
 use App\Models\Engagement;
+use App\Models\EngagementParticipant;
 use App\Models\SigningEnvelope;
 use App\Notifications\EngagementNotice;
 use App\Services\Pdf\IncrementalStamper;
 use App\Services\Pdf\PdfPageAppender;
 use App\Support\Engage\Actor;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -162,26 +165,55 @@ class EnvelopeFinaliser
             ]);
         });
 
-        $this->states->sync($engagement, Actor::system('finaliser'));
-        $this->announce($envelope, $engagement);
+        // The agreement is sealed and committed. Nothing after this point may mark it failed: a state-sync or mail
+        // problem is reported, and the completion notices go out in their own retried job (EA-1, F-03).
+        try {
+            $this->states->sync($engagement, Actor::system('finaliser'));
+        } catch (Throwable $e) {
+            report($e);
+        }
+        AnnounceAgreementCompleted::dispatch($envelope->id);
     }
 
-    /** Tell everyone, and keep outside signers' access open long enough to collect the signed copy. */
-    private function announce(SigningEnvelope $envelope, Engagement $engagement): void
+    /**
+     * Tell everyone, and keep outside signers' access open long enough to collect the signed copy. Each person is told
+     * once: a retry after a partial failure skips the people already told.
+     */
+    public function announce(int $envelopeId): void
     {
+        $envelope = SigningEnvelope::findOrFail($envelopeId);
+        $engagement = Engagement::withoutGlobalScopes()->findOrFail($envelope->engagement_id);
         $days = (int) config('engage.signing.completed_access_days');
         foreach ($engagement->participants()->whereNull('revoked_at')->whereNull('declined_at')->whereNotNull('accepted_at')->get() as $p) {
-            if (! $p->user_id) {
-                $token = $this->access->issueToken($p);
-                $p->forceFill(['token_expires_at' => now()->addDays($days)])->save();
-                Notification::route('mail', $p->email)->notify(new EngagementNotice(
-                    $engagement, 'agreement_completed', 'Everyone has signed '.$engagement->title.'. The signed agreement is ready.',
-                    route('join.show', ['token' => $token, 'to' => 'signing']), 'Get the signed agreement', emailOnly: true,
-                ));
-            } else {
-                $this->engagements->notifyParticipant($engagement, $p, 'agreement_completed', 'Everyone has signed '.$engagement->title.'. The signed agreement is ready.', route('engagements.signing', $engagement), 'Open the signed agreement');
+            $key = 'engage.completed-notice.'.$envelope->id.'.'.$p->id;
+            if (! Cache::add($key, 1, 86400 * 30)) {
+                continue;
+            }
+            try {
+                $this->announceTo($envelope, $engagement, $p, $days);
+            } catch (Throwable $e) {
+                Cache::forget($key);
+
+                throw $e;
             }
         }
+    }
+
+    private function announceTo(SigningEnvelope $envelope, Engagement $engagement, EngagementParticipant $p, int $days): void
+    {
+        $message = 'Everyone has signed '.$engagement->title.'. The signed agreement is ready.';
+        if (! $p->user_id) {
+            $token = $this->access->issueToken($p);
+            $p->forceFill(['token_expires_at' => now()->addDays($days)])->save();
+            Notification::route('mail', $p->email)->notify(new EngagementNotice(
+                $engagement, 'agreement_completed', $message,
+                route('join.show', ['token' => $token, 'to' => 'signing']), 'Get the signed agreement', emailOnly: true,
+            ));
+
+            return;
+        }
+
+        $this->engagements->notifyParticipant($engagement, $p, 'agreement_completed', $message, route('engagements.signing', $engagement), 'Open the signed agreement');
     }
 
     /** @return array<string, mixed> */

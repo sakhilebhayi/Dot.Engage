@@ -49,6 +49,13 @@ class SigningReadiness
             $agreed ? ($approvals->isNotEmpty() ? $approvals->count().' of '.$approvals->count().' approved.' : 'Terms recorded as agreed.')
                 : ($approversExist ? ($approvals->isEmpty() ? 'Approval has not been requested.' : $approvals->where('status', 'approved')->count().' of '.$approvals->count().' approved.') : 'Record that the terms are agreed.'));
 
+        // The request must be for the version that is current and agreed now: a draft prepared on an earlier version
+        // would otherwise send superseded terms for signature (EA-1, S-01).
+        $onCurrent = $draft === null || ($version !== null && (int) $draft->contract_version_id === (int) $version->id);
+        $items[] = $this->item('version', 'The request is for the current version', $onCurrent,
+            $onCurrent ? ($version ? 'Version '.$version->version_number.' is the one that will be signed.' : 'No document yet.')
+                : 'This request was prepared on an earlier version. Open the signing set-up and save it again so it follows version '.$version?->version_number.'.');
+
         $signers = $draft?->signers()->where('status', '!=', 'reassigned')->get() ?? collect();
         $items[] = $this->item('signers', 'Signatories are assigned', $signers->isNotEmpty(), $signers->isEmpty() ? 'Choose who signs.' : $signers->count().' '.str('signatory')->plural($signers->count()).'.');
 

@@ -35,6 +35,8 @@
                                 wire:keydown.enter="deleteUser" />
 
                     <x-input-error for="password" />
+                    <x-input-error for="account" />
+                    <x-input-error for="team" />
                 </div>
             </x-slot>
 

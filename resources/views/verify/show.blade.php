@@ -6,6 +6,8 @@
         @if ($result['match'])
             <div class="flash is-ok" role="status" style="align-items:center"><x-icon name="shield" />
                 <div><b>{{ ['final' => 'This is the signed agreement, unchanged.', 'body' => 'This is the signed pages without the certificate, unchanged.', 'certificate' => 'This is the certificate of completion, unchanged.', 'original' => 'This is the original document that was signed, not the signed copy.'][$result['match']] }}</b></div></div>
+        @elseif ($result['unverified'] ?? false)
+            <div class="flash is-error" role="alert"><x-icon name="warn" /><div><b>Cannot be confirmed.</b> A record with this fingerprint exists, but its sealed evidence does not verify, so Dot.Engage cannot vouch for this file. Contact the business that sent it.</div></div>
         @else
             <div class="flash is-error" role="alert"><x-icon name="warn" /><div><b>No match.</b> This file is not a signed copy Dot.Engage completed, or it has been changed since. Even one changed character gives a different fingerprint.</div></div>
         @endif
@@ -20,6 +22,7 @@
             <dt>Signed file SHA-256</dt><dd class="fig">{{ $record['final_sha256'] }}</dd>
             <dt>Evidence record</dt><dd class="fig">{{ $record['evidence_sha256'] }}</dd>
             <dt>Platform seal</dt><dd><span class="state {{ $record['seal_ok'] ? 'is-ok' : 'is-wax' }}">{{ $record['seal_ok'] ? 'Valid: the evidence record is unchanged since it was sealed' : 'Does not verify' }}</span></dd>
+            <dt>Audit history</dt><dd><span class="state {{ $record['history_ok'] ? 'is-ok' : 'is-wax' }}">{{ $record['history_ok'] ? 'Intact: every recorded step still verifies' : 'Does not verify' }}</span></dd>
             <dt>Timestamp authority</dt><dd>{{ $record['timestamped'] ? 'Timestamped by '.$record['tsa'] : 'Not used on this deployment' }}</dd>
         </dl>
     @elseif (! $result && $reference)

@@ -157,7 +157,12 @@ class SigningService
         }
 
         DB::transaction(function () use ($envelope, $rows) {
-            $envelope->fields()->delete();
+            // Re-read under a lock: a send that lands between the check above and this write must win (EA-1, S-08).
+            $locked = SigningEnvelope::whereKey($envelope->id)->lockForUpdate()->first();
+            if (! $locked || ! $locked->isDraft()) {
+                throw new InvalidArgumentException('Fields can only be changed before the request is sent.');
+            }
+            $locked->fields()->delete();
             if ($rows !== []) {
                 SigningField::insert($rows);
             }
@@ -181,6 +186,11 @@ class SigningService
             if ($locked->status !== 'draft') {
                 throw new InvalidArgumentException('This signing request is '.$locked->status.' and cannot be sent.');
             }
+            // The document and the agreed version are read again under a lock, so a version uploaded or approved after
+            // the page loaded is what readiness sees (EA-1, S-01).
+            Contract::withoutGlobalScopes()->whereKey($contract->id)->lockForUpdate()->first();
+            $contract->refresh();
+            $engagement->refresh();
             if (! $engagement->isOpen()) {
                 throw new InvalidArgumentException('This engagement is closed.');
             }
@@ -502,13 +512,24 @@ class SigningService
         $n = 0;
         foreach (SigningEnvelope::where('status', 'sent')->whereNull('all_signed_at')->where('expires_at', '<', now())->get() as $envelope) {
             $engagement = Engagement::withoutGlobalScopes()->find($envelope->engagement_id);
-            DB::transaction(function () use ($envelope, $engagement) {
-                $envelope->forceFill(['status' => 'expired'])->save();
+            $expired = DB::transaction(function () use ($envelope, $engagement) {
+                // A last signature may have landed since the list was read: only a request that is still unsigned and
+                // past its deadline under the lock expires (EA-1, S-19).
+                $locked = SigningEnvelope::whereKey($envelope->id)->lockForUpdate()->first();
+                if (! $locked || $locked->status !== 'sent' || $locked->all_signed_at !== null || ! $locked->expires_at?->isPast()) {
+                    return false;
+                }
+                $locked->forceFill(['status' => 'expired'])->save();
                 Contract::withoutGlobalScopes()->whereKey($envelope->contract_id)->update(['locked_at' => null]);
                 if ($engagement) {
-                    $this->audit->record($engagement, 'signing.expired', Actor::system('scheduler'), $envelope);
+                    $this->audit->record($engagement, 'signing.expired', Actor::system('scheduler'), $locked);
                 }
+
+                return true;
             });
+            if (! $expired) {
+                continue;
+            }
             if ($engagement) {
                 $this->states->sync($engagement, Actor::system('scheduler'));
                 $this->engagements->notifyOthers($engagement, null, 'signing_expired', 'The signing request for '.$engagement->title.' expired', route('engagements.signing', $engagement), 'Open the engagement');

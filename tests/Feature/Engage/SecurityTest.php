@@ -221,6 +221,7 @@ class SecurityTest extends TestCase
         $env = SigningEnvelope::create([
             'engagement_id' => $this->a->id, 'contract_id' => $this->docA->id, 'contract_version_id' => $this->docA->currentVersionRecord()->id,
             'document_sha256' => str_repeat('a', 64), 'status' => 'completed', 'finalised_at' => now(), 'final_path' => 'signed/env1-final.pdf', 'certificate_path' => 'signed/env1-final.pdf',
+            'final_sha256' => hash('sha256', '%PDF-1.4 final'), 'certificate_sha256' => hash('sha256', '%PDF-1.4 final'), 'evidence_sha256' => hash('sha256', '{}'),
         ]);
         $this->a->forceFill(['state' => 'completed', 'completed_at' => now()])->save();
 

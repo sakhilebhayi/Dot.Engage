@@ -39,6 +39,41 @@ class EvidenceSeal
         return bin2hex(sodium_crypto_sign_publickey($this->keypair()));
     }
 
+    /**
+     * Every public key whose seals this platform stands behind: the current key, the APP_KEY-derived key after a move
+     * to a dedicated seed (unless switched off), and any earlier keys listed in config. A seal made with a key that is
+     * not in this list proves nothing, whatever the row it sits on says (EA-1, S-02).
+     *
+     * @return list<string> lower-case hex
+     */
+    public function trustedPublicKeys(): array
+    {
+        $keys = [$this->publicKeyHex()];
+        if ((string) config('engage.signing.seal_seed', '') !== '' && config('engage.signing.seal_trust_app_key', true)) {
+            $keys[] = bin2hex(sodium_crypto_sign_publickey(sodium_crypto_sign_seed_keypair($this->appKeySeed())));
+        }
+        foreach ((array) config('engage.signing.seal_trusted_keys', []) as $key) {
+            $key = strtolower(trim((string) $key));
+            if (preg_match('/^[0-9a-f]{64}$/', $key)) {
+                $keys[] = $key;
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    public function isTrusted(string $publicKeyHex): bool
+    {
+        $candidate = strtolower($publicKeyHex);
+        foreach ($this->trustedPublicKeys() as $key) {
+            if (hash_equals($key, $candidate)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function keypair(): string
     {
         if (! function_exists('sodium_crypto_sign_seed_keypair')) {
@@ -52,11 +87,17 @@ class EvidenceSeal
                 throw new RuntimeException('ENGAGE_SEAL_SEED must be 32 random bytes, base64 encoded.');
             }
         } else {
-            $appKey = (string) config('app.key');
-            $appKey = str_starts_with($appKey, 'base64:') ? base64_decode(substr($appKey, 7)) : $appKey;
-            $seed = sodium_crypto_generichash('dot-engage evidence seal v1', (string) $appKey, SODIUM_CRYPTO_SIGN_SEEDBYTES);
+            $seed = $this->appKeySeed();
         }
 
         return sodium_crypto_sign_seed_keypair($seed);
+    }
+
+    private function appKeySeed(): string
+    {
+        $appKey = (string) config('app.key');
+        $appKey = str_starts_with($appKey, 'base64:') ? base64_decode(substr($appKey, 7)) : $appKey;
+
+        return sodium_crypto_generichash('dot-engage evidence seal v1', (string) $appKey, SODIUM_CRYPTO_SIGN_SEEDBYTES);
     }
 }
