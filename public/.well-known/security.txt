@@ -1,0 +1,6 @@
+# Dot.Engage vulnerability disclosure (RFC 9116)
+Contact: mailto:privacy@infodot.co.za
+Policy: https://infodot.co.za/security
+Expires: 2027-11-30T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://engage.infodot.co.za/.well-known/security.txt

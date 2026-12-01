@@ -42,10 +42,13 @@
             @endif
         </div>
 
-        <details style="margin-top:36px">
+        <details style="margin-top:36px" @if($errors->has('decline')) open @endif>
             <summary class="linkbtn" style="cursor:pointer">I do not want to take part</summary>
             <form method="post" action="{{ route('join.decline', $token) }}" style="margin-top:14px;max-width:460px">
                 @csrf
+                <p class="muted" style="margin-bottom:12px">To make sure it is you, enter the code we email you. Use "Email me a code" above if you have not got one.</p>
+                @if ($errors->has('decline'))<div class="flash is-error" role="alert"><x-icon name="warn" /><div>{{ $errors->first('decline') }}</div></div>@endif
+                <div class="field" style="max-width:260px"><label for="decline-code">Six-digit code</label><input class="input fig" id="decline-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="12" required></div>
                 <div class="field"><label for="reason">Reason (optional, the owner will see it)</label><textarea class="textarea" id="reason" name="reason" maxlength="500"></textarea></div>
                 <button class="btn btn-wax" type="submit"><span>Decline the invitation</span></button>
             </form>

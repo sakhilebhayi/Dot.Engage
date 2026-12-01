@@ -27,6 +27,12 @@ enum ParticipantRole: string
         };
     }
 
+    /** Roles that run the engagement (people, signing, cancelling): only for members of the owning business. */
+    public function managesEngagement(): bool
+    {
+        return in_array($this, [self::Owner, self::Admin, self::Manager], true);
+    }
+
     public function isInternalKind(): bool
     {
         return in_array($this, [self::Owner, self::Admin, self::Manager, self::Reviewer], true);

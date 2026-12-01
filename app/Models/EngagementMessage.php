@@ -16,7 +16,7 @@ class EngagementMessage extends Model
 
     public function engagement(): BelongsTo
     {
-        return $this->belongsTo(Engagement::class);
+        return $this->belongsTo(Engagement::class)->withoutGlobalScope('team');
     }
 
     public function participant(): BelongsTo

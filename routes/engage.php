@@ -37,8 +37,10 @@ Route::prefix('join')->name('join.')->group(function () {
     Route::post('{token}/verify', [JoinController::class, 'verify'])->middleware('throttle:30,1,verify')->name('verify');
     Route::post('{token}/decline', [JoinController::class, 'decline'])->middleware('throttle:6,1,decline')->name('decline');
 });
+// A guest on a shared computer ends their access in this browser (EA-2, P-06).
+Route::post('/guest/sign-out', [JoinController::class, 'signOut'])->middleware('throttle:20,1,guest.signout')->name('guest.sign-out');
 
-Route::get('/verify/{reference?}', [VerifyController::class, 'show'])->where('reference', 'ENG-[0-9]{4}-[0-9]{5}')->name('verify.show');
+Route::get('/verify/{reference?}', [VerifyController::class, 'show'])->where('reference', 'ENG-[0-9]{4}-[0-9]{5}')->middleware('throttle:30,1,verify.show')->name('verify.show');
 Route::post('/verify', [VerifyController::class, 'check'])->middleware('throttle:20,1,verify.check')->name('verify.check');
 Route::get('/how-signing-works', [LegalController::class, 'signatures'])->name('legal.signatures');
 

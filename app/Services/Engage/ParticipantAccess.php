@@ -8,8 +8,10 @@ use App\Notifications\EngagementNotice;
 use App\Notifications\VerificationCodeNotification;
 use App\Support\Engage\Actor;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 /**
  * Invitation links and email codes for people without an account.
@@ -22,15 +24,24 @@ class ParticipantAccess
 {
     public function __construct(private readonly AuditTrail $audit) {}
 
-    /** Mint a fresh link, store its hash, and return the plain token (shown once, in the email). */
+    /**
+     * Mint a fresh link, store its hash, and return the plain token (shown once, in the email).
+     *
+     * A removed or declined person never gets a link: minting one used to clear the removal, so a reminder or a meeting
+     * invitation quietly let them back in (EA-2, S-03). Inviting them again is an explicit act (addParticipant).
+     */
     public function issueToken(EngagementParticipant $participant): string
     {
+        if (! $participant->isActive()) {
+            throw new InvalidArgumentException($participant->email.' no longer has access to this engagement. Invite them again to give it back.');
+        }
+
         $token = Str::random(64);
 
         $participant->forceFill([
             'access_token_hash' => hash('sha256', $token),
             'token_expires_at' => now()->addDays((int) config('engage.invitation_days')),
-            'revoked_at' => null,
+            'otp_failures' => 0,
         ])->save();
 
         return $token;
@@ -110,10 +121,15 @@ class ParticipantAccess
         return 0;
     }
 
-    /** @return 'ok'|'wrong'|'expired'|'locked'|'none' */
-    public function verifyCode(EngagementParticipant $participant, Engagement $engagement, string $code, Request $request): string
+    /**
+     * Check a code without opening a session: used to confirm a decline. The code is used up when it is right.
+     *
+     * @return 'ok'|'wrong'|'expired'|'locked'|'none'
+     */
+    public function checkCode(EngagementParticipant $participant, Engagement $engagement, string $code, Request $request): string
     {
         $code = preg_replace('/\D/', '', $code) ?? '';
+        $participant->refresh();
 
         if (! $participant->otp_hash || ! $participant->otp_expires_at) {
             return 'none';
@@ -121,23 +137,42 @@ class ParticipantAccess
         if ($participant->otp_expires_at->isPast()) {
             return 'expired';
         }
-        if ($participant->otp_attempts >= (int) config('engage.code_attempts')) {
+
+        // Count the try before comparing, atomically: parallel guesses cannot exceed the limit (EA-2, S-06).
+        $counted = EngagementParticipant::whereKey($participant->id)
+            ->where('otp_attempts', '<', (int) config('engage.code_attempts'))
+            ->update(['otp_attempts' => DB::raw('otp_attempts + 1')]);
+        if ($counted === 0) {
             return 'locked';
         }
 
-        $participant->increment('otp_attempts');
-
         if (! hash_equals($participant->otp_hash, $this->hashCode($participant, $code))) {
+            EngagementParticipant::whereKey($participant->id)->update(['otp_failures' => DB::raw('otp_failures + 1')]);
             $this->audit->record($engagement, 'participant.code_failed', Actor::participant($participant, $request), $participant);
+            if ((int) $participant->fresh()->otp_failures >= (int) config('engage.code_failures_max')) {
+                $this->lockLink($participant->fresh(), $engagement, $request);
+
+                return 'locked';
+            }
 
             return 'wrong';
         }
 
+        $participant->forceFill(['otp_hash' => null, 'otp_expires_at' => null, 'otp_attempts' => 0, 'otp_failures' => 0])->save();
+
+        return 'ok';
+    }
+
+    /** @return 'ok'|'wrong'|'expired'|'locked'|'none' */
+    public function verifyCode(EngagementParticipant $participant, Engagement $engagement, string $code, Request $request): string
+    {
+        $result = $this->checkCode($participant, $engagement, $code, $request);
+        if ($result !== 'ok') {
+            return $result;
+        }
+
         $first = $participant->accepted_at === null;
         $participant->forceFill([
-            'otp_hash' => null,
-            'otp_expires_at' => null,
-            'otp_attempts' => 0,
             'verified_at' => now(),
             'accepted_at' => $participant->accepted_at ?? now(),
             'last_seen_at' => now(),
@@ -147,10 +182,23 @@ class ParticipantAccess
         $held = (array) $request->session()->get(EngagementAccess::SESSION_KEY, []);
         $held[$engagement->id] = $participant->id;
         $request->session()->put(EngagementAccess::SESSION_KEY, $held);
+        // The 12-hour window belongs to this browser session, not to the person (EA-2, S-15).
+        $request->session()->put(EngagementAccess::SESSION_KEY.'_at.'.$engagement->id, now()->getTimestamp());
 
         $this->audit->record($engagement, $first ? 'participant.joined' : 'participant.verified', Actor::participant($participant, $request), $participant, ['method' => 'email_code']);
 
         return 'ok';
+    }
+
+    /** Too many wrong codes over the life of a link: the link stops working and the engagement owner is told. */
+    private function lockLink(EngagementParticipant $participant, Engagement $engagement, Request $request): void
+    {
+        $participant->forceFill(['access_token_hash' => null, 'otp_hash' => null, 'otp_expires_at' => null])->save();
+        $this->audit->record($engagement, 'participant.link_locked', Actor::participant($participant, $request), $participant, ['failures' => $participant->otp_failures]);
+        $engagement->owner?->notify(new EngagementNotice(
+            $engagement, 'access_locked', 'Too many wrong codes were entered on '.$participant->name.'\'s invitation link, so it was switched off',
+            route('engagements.people', $engagement), 'Send them a new invitation',
+        ));
     }
 
     private function hashCode(EngagementParticipant $participant, string $code): string

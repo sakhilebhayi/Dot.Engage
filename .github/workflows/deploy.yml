@@ -298,7 +298,9 @@ jobs:
           fi
           echo "== APP_DEBUG forced to false: $(grep '^APP_DEBUG=' .env | tail -1)"
           # Not changed here (it can alter behaviour), but never silent.
-          if grep -q '^APP_ENV=local' .env; then echo "::warning::APP_ENV=local in the production .env; set it to production."; fi
+          # EA-2 (S-04): an error annotation, not a warning, so it shows on the run summary. Still not changed here: the
+          # host .env is the owner's (set APP_ENV=production and LOG_LEVEL=warning, then php artisan config:cache).
+          if grep -q '^APP_ENV=local' .env; then echo "::error::APP_ENV=local in the production .env. Owner: set APP_ENV=production and LOG_LEVEL=warning."; fi
           if grep -qE '^APP_URL=http://' .env; then echo "::warning::APP_URL is http://, not https://; set it to the https address."; fi
           # Production facts for this host: SQLite, no websocket server, a database
           # queue run by cron, file-or-database sessions and cache. Anything else in
