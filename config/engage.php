@@ -11,6 +11,9 @@ return [
     */
     'invitation_days' => (int) env('ENGAGE_INVITATION_DAYS', 14),
     'code_minutes' => (int) env('ENGAGE_CODE_MINUTES', 10),
+    // EA-4 (P-04): an engagement that closed without a signed agreement (cancelled, declined, expired) is removed this
+    // many months after it closed, documents, people and history included. Signed agreements follow retention_years.
+    'closed_retention_months' => (int) env('ENGAGE_CLOSED_RETENTION_MONTHS', 24),
     'code_attempts' => (int) env('ENGAGE_CODE_ATTEMPTS', 5),
     // Wrong codes allowed over the whole life of one invitation link; then the link stops working and the owner is told.
     'code_failures_max' => (int) env('ENGAGE_CODE_FAILURES_MAX', 15),

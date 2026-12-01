@@ -8,7 +8,9 @@ use App\Http\Controllers\GuardianHealthController;
 use App\Http\Controllers\SchedulerProbeController;
 use App\Http\Middleware\AuthenticateGuardian;
 use App\Models\Conversation;
+use App\Support\Engage\PersonalData;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -49,6 +51,16 @@ Route::get('/cookies', function () {
 // Signing links issued before the engagement workspace existed are retired: the sender issues a new request, which
 // asks the signer to confirm their email address before anything is shown.
 Route::any('/sign/{signer}/{rest?}', [LegacyController::class, 'retiredSigningLink'])->where('rest', '.*')->name('external.contracts.retired');
+
+// POPIA access request, self-service (EA-4, P-04): everything Dot.Engage holds about the signed-in person, as JSON.
+// Outside `entitled` on purpose: a person keeps this right after their business stops using Dot.Engage.
+Route::get('/user/data-export', function (Request $request) {
+    $user = $request->user();
+
+    return response()->json(PersonalData::for($user->email, $user), 200, [
+        'Content-Disposition' => 'attachment; filename="dot-engage-my-data.json"', 'Cache-Control' => 'private, no-store',
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+})->middleware(['auth:sanctum', config('jetstream.auth_session'), 'throttle:6,1,data-export'])->name('user.data-export');
 
 Route::middleware([
     'auth:sanctum',
