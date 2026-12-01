@@ -34,8 +34,9 @@ class ParticipantAccessTest extends TestCase
         [$participant, $token] = $this->inviteExternal($engagement);
 
         $this->assertSame(64, strlen($token));
-        $this->assertNotSame($token, $participant->access_token_hash);
-        $this->assertSame(hash('sha256', $token), $participant->access_token_hash);
+        // EA-3: each emailed link has its own row; only the SHA-256 is stored.
+        $this->assertDatabaseHas('engagement_participant_links', ['participant_id' => $participant->id, 'token_hash' => hash('sha256', $token)]);
+        $this->assertDatabaseMissing('engagement_participant_links', ['token_hash' => $token]);
         $this->assertTrue($participant->token_expires_at->isFuture());
         $this->assertSame($participant->id, app(ParticipantAccess::class)->findByToken($token)->id);
         $this->assertNull(app(ParticipantAccess::class)->findByToken(str_repeat('a', 64)));
@@ -172,14 +173,17 @@ class ParticipantAccessTest extends TestCase
         $this->assertNull(EngagementAccess::forParticipant($two, $this->verifyParticipant($participant)));
     }
 
-    public function test_resending_an_invitation_replaces_the_old_link(): void
+    /** EA-3 (E-03): a new email no longer breaks the link in the earlier one; removing the person breaks them all. */
+    public function test_resending_an_invitation_keeps_the_earlier_link_until_the_person_is_removed(): void
     {
         $engagement = $this->makeEngagement();
         [$participant, $first] = $this->inviteExternal($engagement);
 
         Notification::fake();
         app(EngagementService::class)->resendInvitation($engagement, $participant, Actor::user($engagement->owner), 'Owner');
+        $this->assertSame($participant->id, app(ParticipantAccess::class)->findByToken($first)?->id);
 
+        app(EngagementService::class)->revokeParticipant($engagement, $participant->fresh(), Actor::user($engagement->owner));
         $this->assertNull(app(ParticipantAccess::class)->findByToken($first));
     }
 }

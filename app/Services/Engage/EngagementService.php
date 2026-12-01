@@ -14,6 +14,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Notifications\EngagementNotice;
 use App\Support\Engage\Actor;
+use App\Support\Engage\JoinTarget;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -227,10 +228,12 @@ class EngagementService
 
     public function notifyParticipant(Engagement $engagement, EngagementParticipant $person, string $type, string $message, string $url, ?string $label = null): void
     {
-        $notice = new EngagementNotice($engagement, $type, $message, $url, $label, emailOnly: $person->user_id === null);
+        if (! $person->isActive()) {
+            return;
+        }
 
         if ($person->user_id && ($user = $person->user)) {
-            $user->notify($notice);
+            $user->notify(new EngagementNotice($engagement, $type, $message, $url, $label));
 
             return;
         }
@@ -238,8 +241,10 @@ class EngagementService
         if ($person->verified_at === null && $person->invitation_sent_at === null) {
             return;
         }
-        // Outside parties are always sent to the join page, which asks for a fresh code, never straight to content.
-        Notification::route('mail', $person->email)->notify($notice);
+        // Outside parties are always sent to the join page, which asks for a fresh code and then opens the page the
+        // notice is about. A workspace link on its own would answer 403 without a live code session (EA-3, E-02).
+        $join = route('join.show', ['token' => $this->access->issueToken($person), 'to' => JoinTarget::fromUrl($url, $engagement)]);
+        Notification::route('mail', $person->email)->notify(new EngagementNotice($engagement, $type, $message, $join, $label, emailOnly: true));
     }
 
     public function cancel(Engagement $engagement, string $reason, Actor $actor): void

@@ -46,4 +46,22 @@ class EssentialCronTest extends TestCase
         config(['dot_cron.essential_only' => true]);
         $this->artisan('dot:cron-status')->expectsOutputToContain('ON (non-email jobs paused)')->assertSuccessful();
     }
+
+    /** EA-3: the signing mail keeps running while everything else is paused (EA-0 found it paused in production). */
+    public function test_signing_reminders_and_agreement_finishing_run_under_essential_only(): void
+    {
+        config(['dot_cron.essential_only' => true]);
+        $schedule = app(Schedule::class);
+        EssentialCron::apply($schedule);
+
+        $find = fn (string $name) => collect($schedule->events())->first(fn ($e) => str_contains((string) $e->command, $name));
+        foreach (['engage:housekeeping', 'engage:finalise-pending'] as $job) {
+            $event = $find($job);
+            $this->assertNotNull($event, $job.' is not scheduled');
+            $this->assertTrue($event->filtersPass($this->app), $job.' must keep running under essential-only.');
+        }
+        foreach (['engage:meetings-clean', 'engage:verify-audit', 'dotengage:team-activity-report'] as $job) {
+            $this->assertFalse($find($job)->filtersPass($this->app), $job.' sends no mail and stays paused.');
+        }
+    }
 }

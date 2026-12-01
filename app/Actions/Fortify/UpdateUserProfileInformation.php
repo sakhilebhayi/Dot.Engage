@@ -3,7 +3,9 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Notifications\SecurityNotice;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Laravel\Fortify\Contracts\UpdatesUserProfileInformation;
@@ -17,6 +19,13 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
      */
     public function update(User $user, array $input): void
     {
+        // With central sign-in the email address is InfoDot's: it is verified there and is what identifies a person to
+        // their engagements, so it is not editable here (EA-3, S-20). Change it in InfoDot.
+        if (config('dotsso.enabled')) {
+            $input['email'] = $user->email;
+        }
+        $previous = $user->email;
+
         Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
@@ -35,6 +44,11 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
                 'name' => $input['name'],
                 'email' => $input['email'],
             ])->save();
+        }
+
+        // The old address hears about the change, so a hijacked account cannot move quietly (EA-3, E-05).
+        if (mb_strtolower($previous) !== mb_strtolower((string) $input['email'])) {
+            Notification::route('mail', $previous)->notify(new SecurityNotice('email_changed', $user->name));
         }
     }
 

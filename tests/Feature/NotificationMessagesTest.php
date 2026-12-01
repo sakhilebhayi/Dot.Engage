@@ -131,6 +131,7 @@ class NotificationMessagesTest extends TestCase
         ];
         $mailOnly = [
             'VerificationCodeNotification',
+            'SecurityNotice',
         ];
 
         $classes = collect(glob(app_path('Notifications/*.php')))

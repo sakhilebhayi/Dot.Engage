@@ -203,8 +203,7 @@ class EnvelopeFinaliser
     {
         $message = 'Everyone has signed '.$engagement->title.'. The signed agreement is ready.';
         if (! $p->user_id) {
-            $token = $this->access->issueToken($p);
-            $p->forceFill(['token_expires_at' => now()->addDays($days)])->save();
+            $token = $this->access->issueToken($p, now()->addDays($days));
             Notification::route('mail', $p->email)->notify(new EngagementNotice(
                 $engagement, 'agreement_completed', $message,
                 route('join.show', ['token' => $token, 'to' => 'signing']), 'Get the signed agreement', emailOnly: true,

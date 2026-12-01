@@ -11,6 +11,7 @@ use App\Services\Engage\EngagementAccess;
 use App\Services\Engage\EngagementService;
 use App\Services\Engage\ParticipantAccess;
 use App\Support\Engage\Actor;
+use App\Support\Engage\JoinTarget;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -68,6 +69,9 @@ class JoinController extends Controller
         $engagement = $participant->engagement()->withoutGlobalScopes()->first();
 
         $wait = $this->access->sendCode($participant, $engagement);
+        if ($wait < 0) {
+            return redirect()->route('join.show', $token)->withErrors(['code' => 'We could not send the code just now. Please try again in a minute.']);
+        }
         $request->session()->put('join.code_sent.'.$participant->id, true);
 
         return redirect()->route('join.show', $token)->with('status', $wait > 0
@@ -128,11 +132,7 @@ class JoinController extends Controller
 
     private function destination(mixed $to, Engagement $engagement): string
     {
-        if (is_string($to) && str_starts_with($to, 'meeting:')) {
-            return route('meetings.room', substr($to, 8));
-        }
-
-        return route($to === 'sign' ? 'engagements.sign' : ($to === 'signing' ? 'engagements.signing' : 'engagements.show'), $engagement);
+        return JoinTarget::resolve($to, $engagement);
     }
 
     private function mask(string $email): string

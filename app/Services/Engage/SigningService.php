@@ -260,11 +260,12 @@ class SigningService
         }
 
         // Outside parties get a fresh link, valid until the request expires, that opens the code page and then the signing page.
-        $token = $this->access->issueToken($participant);
         $envelope = $signer->envelope;
-        if ($envelope->expires_at && $envelope->expires_at->gt($participant->token_expires_at)) {
-            $participant->forceFill(['token_expires_at' => $envelope->expires_at->copy()->addDay()])->save();
+        $until = now()->addDays((int) config('engage.invitation_days'));
+        if ($envelope->expires_at && $envelope->expires_at->copy()->addDay()->gt($until)) {
+            $until = $envelope->expires_at->copy()->addDay();
         }
+        $token = $this->access->issueToken($participant, $until);
         Notification::route('mail', $participant->email)->notify(new EngagementNotice(
             $engagement, 'signature_requested', $message, route('join.show', ['token' => $token, 'to' => 'sign']), 'Review and sign', emailOnly: true,
         ));

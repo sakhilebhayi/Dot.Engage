@@ -21,7 +21,7 @@
                         @if($isUnread)<span class="sq" aria-hidden="true"></span>@else<span class="sq-slot" aria-hidden="true"></span>@endif
                         <div>
                             @if($target)
-                                <a class="nt-msg" href="{{ $target }}">@if($isUnread)<span class="sr-only">Unread: </span>@endif{{ $notification->data['message'] ?? 'Something changed' }}</a>
+                                <a class="nt-msg" href="{{ $target }}" @if($isUnread && isset($notification->data['url'])) wire:click.prevent="open('{{ $notification->id }}')" @endif>@if($isUnread)<span class="sr-only">Unread: </span>@endif{{ $notification->data['message'] ?? 'Something changed' }}</a>
                             @else
                                 <span class="nt-msg">@if($isUnread)<span class="sr-only">Unread: </span>@endif{{ $notification->data['message'] ?? 'Something changed' }}</span>
                             @endif

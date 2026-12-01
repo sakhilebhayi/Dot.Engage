@@ -31,7 +31,7 @@ class DashboardController extends Controller
         $open = Engagement::where('team_id', $team->id)->whereIn('state', array_map(fn ($s) => $s->value, EngagementState::open()));
 
         // What waits for this person, from real rows.
-        $mine = EngagementParticipant::where('user_id', $user->id)->orWhere('email', $user->email)->pluck('id');
+        $mine = EngagementParticipant::where('user_id', $user->id)->when(EngagementAccess::emailIsTrusted(), fn ($q) => $q->orWhere('email', $user->email))->pluck('id');
         $waiting = collect();
 
         foreach (EngagementApproval::with(['version.contract', 'participant'])->whereIn('participant_id', $mine)->where('status', 'pending')->get() as $a) {

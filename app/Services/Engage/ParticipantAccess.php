@@ -8,6 +8,7 @@ use App\Notifications\EngagementNotice;
 use App\Notifications\VerificationCodeNotification;
 use App\Support\Engage\Actor;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -30,18 +31,24 @@ class ParticipantAccess
      * A removed or declined person never gets a link: minting one used to clear the removal, so a reminder or a meeting
      * invitation quietly let them back in (EA-2, S-03). Inviting them again is an explicit act (addParticipant).
      */
-    public function issueToken(EngagementParticipant $participant): string
+    public function issueToken(EngagementParticipant $participant, ?\DateTimeInterface $expires = null): string
     {
         if (! $participant->isActive()) {
             throw new InvalidArgumentException($participant->email.' no longer has access to this engagement. Invite them again to give it back.');
         }
 
         $token = Str::random(64);
+        $expires = $expires ? Carbon::instance($expires) : now()->addDays((int) config('engage.invitation_days'));
+
+        // Each email gets its own link; earlier links keep working until they expire (EA-3, E-03). The newest ten are kept.
+        DB::table('engagement_participant_links')->insert([
+            'participant_id' => $participant->id, 'token_hash' => hash('sha256', $token), 'expires_at' => $expires, 'created_at' => now(),
+        ]);
+        $keep = DB::table('engagement_participant_links')->where('participant_id', $participant->id)->orderByDesc('id')->limit(10)->pluck('id');
+        DB::table('engagement_participant_links')->where('participant_id', $participant->id)->whereNotIn('id', $keep)->delete();
 
         $participant->forceFill([
-            'access_token_hash' => hash('sha256', $token),
-            'token_expires_at' => now()->addDays((int) config('engage.invitation_days')),
-            'otp_failures' => 0,
+            'token_expires_at' => $participant->token_expires_at && $participant->token_expires_at->gt($expires) ? $participant->token_expires_at : $expires,
         ])->save();
 
         return $token;
@@ -52,10 +59,22 @@ class ParticipantAccess
         if (strlen($token) !== 64) {
             return null;
         }
+        $hash = hash('sha256', $token);
 
-        return EngagementParticipant::query()
-            ->where('access_token_hash', hash('sha256', $token))
-            ->first();
+        $link = DB::table('engagement_participant_links')->where('token_hash', $hash)->where('expires_at', '>', now())->first();
+        if ($link) {
+            return EngagementParticipant::query()->find($link->participant_id);
+        }
+
+        // Links sent before EA-3 live on the participant row.
+        return EngagementParticipant::query()->where('access_token_hash', $hash)->first();
+    }
+
+    /** Every link this person holds stops working. */
+    public function forgetLinks(EngagementParticipant $participant): void
+    {
+        DB::table('engagement_participant_links')->where('participant_id', $participant->id)->delete();
+        $participant->forceFill(['access_token_hash' => null])->save();
     }
 
     public function tokenUsable(?EngagementParticipant $participant): bool
@@ -88,15 +107,15 @@ class ParticipantAccess
     {
         $participant->forceFill([
             'revoked_at' => now(),
-            'access_token_hash' => null,
             'otp_hash' => null,
         ])->save();
+        $this->forgetLinks($participant);
 
         $this->audit->record($engagement, 'participant.revoked', $actor, $participant, ['email' => $participant->email]);
     }
 
     /**
-     * Email a fresh code. Returns the seconds to wait when asked again too soon, or 0 when sent.
+     * Email a fresh code. Returns the seconds to wait when asked again too soon, 0 when sent, -1 when it could not be sent.
      */
     public function sendCode(EngagementParticipant $participant, Engagement $engagement): int
     {
@@ -115,7 +134,16 @@ class ParticipantAccess
             'otp_attempts' => 0,
         ])->save();
 
-        Notification::route('mail', $participant->email)->notify(new VerificationCodeNotification($engagement, $code, $minutes));
+        try {
+            Notification::route('mail', $participant->email)->notify(new VerificationCodeNotification($engagement, $code, $minutes));
+        } catch (\Throwable $e) {
+            // The code never left: do not start the resend wait or leave a code nobody received (EA-3, E-06).
+            report($e);
+            $participant->forceFill(['otp_hash' => null, 'otp_sent_at' => null, 'otp_expires_at' => null])->save();
+            $this->audit->record($engagement, 'participant.code_failed_to_send', Actor::system('mailer'), $participant);
+
+            return -1;
+        }
         $this->audit->record($engagement, 'participant.code_sent', Actor::participant($participant), $participant);
 
         return 0;
@@ -193,7 +221,8 @@ class ParticipantAccess
     /** Too many wrong codes over the life of a link: the link stops working and the engagement owner is told. */
     private function lockLink(EngagementParticipant $participant, Engagement $engagement, Request $request): void
     {
-        $participant->forceFill(['access_token_hash' => null, 'otp_hash' => null, 'otp_expires_at' => null])->save();
+        $participant->forceFill(['otp_hash' => null, 'otp_expires_at' => null])->save();
+        $this->forgetLinks($participant);
         $this->audit->record($engagement, 'participant.link_locked', Actor::participant($participant, $request), $participant, ['failures' => $participant->otp_failures]);
         $engagement->owner?->notify(new EngagementNotice(
             $engagement, 'access_locked', 'Too many wrong codes were entered on '.$participant->name.'\'s invitation link, so it was switched off',

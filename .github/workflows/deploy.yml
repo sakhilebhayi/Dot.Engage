@@ -318,6 +318,16 @@ jobs:
           case "$QUEUE_NOW" in
             sync|redis) echo "::warning::QUEUE_CONNECTION=$QUEUE_NOW in the host .env; the cron worker reads the database queue (use database)." ;;
           esac
+          # EA-3 (E-07): signing, meeting and invitation emails need a real mailer and sender.
+          MAILER_NOW="$(env_value MAIL_MAILER)"
+          case "$MAILER_NOW" in
+            ""|log|array) echo "::error::MAIL_MAILER=${MAILER_NOW:-unset} in the host .env: nobody receives signing, meeting or invitation emails. Owner: run mail-config.yml (copy) or set SMTP." ;;
+          esac
+          FROM_NOW="$(env_value MAIL_FROM_ADDRESS)"
+          case "$FROM_NOW" in
+            ""|*example.com|*example.org) echo "::warning::MAIL_FROM_ADDRESS is '${FROM_NOW:-unset}'; set the fleet sender (no-reply@infodot.co.za)." ;;
+          esac
+          echo "== mail: mailer=${MAILER_NOW:-unset}"
           if [ "$(env_value SESSION_DRIVER)" = "redis" ]; then echo "::warning::SESSION_DRIVER=redis in the host .env; there is no Redis on this host."; fi
           if [ "$(env_value CACHE_STORE)" = "redis" ]; then echo "::warning::CACHE_STORE=redis in the host .env; there is no Redis on this host."; fi
 

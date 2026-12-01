@@ -9,11 +9,13 @@ use App\Models\Contract;
 use App\Models\ContractTemplate;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Notifications\SecurityNotice;
 use App\Policies\ContractPolicy;
 use App\Policies\ContractTemplatePolicy;
 use App\Policies\ConversationPolicy;
 use App\Policies\MessagePolicy;
 use App\Support\EssentialCron;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider;
@@ -21,6 +23,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
+use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
+use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Livewire\Livewire;
 
 class AppServiceProvider extends AuthServiceProvider
@@ -67,6 +71,11 @@ class AppServiceProvider extends AuthServiceProvider
         // /up answered 200 whenever PHP booted, even with the database down. The framework dispatches DiagnosingHealth
         // before it renders the page: a failing query turns the answer into a 500 (the exception text is never shown).
         Event::listen(DiagnosingHealth::class, fn () => DB::select('select 1'));
+
+        // Account security emails (EA-3, E-05).
+        Event::listen(PasswordReset::class, fn ($e) => $e->user->notify(new SecurityNotice('password_reset', $e->user->name)));
+        Event::listen(TwoFactorAuthenticationConfirmed::class, fn ($e) => $e->user->notify(new SecurityNotice('two_factor_enabled', $e->user->name)));
+        Event::listen(TwoFactorAuthenticationDisabled::class, fn ($e) => $e->user->notify(new SecurityNotice('two_factor_disabled', $e->user->name)));
 
         $this->registerPolicies();
 
