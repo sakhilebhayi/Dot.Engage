@@ -16,7 +16,7 @@
     <a class="skip" href="#main">Skip to content</a>
     <x-icons />
     <header class="topbar"><div class="topbar-in">
-        <span class="wordmark" aria-label="Dot.Engage"><x-logo /></span>
+        <a class="wordmark" href="{{ url('/') }}" aria-label="Dot.Engage, home"><x-logo /></a>
         <div class="topbar-end"><button type="button" class="iconbtn" data-theme-toggle aria-label="Switch light and dark"><x-icon name="eye" /></button></div>
     </div></header>
     <main id="main" class="frame frame-narrow">

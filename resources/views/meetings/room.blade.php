@@ -18,7 +18,8 @@
     </defs></svg>
 
     <header class="room-bar">
-        <a class="room-back" href="{{ $access->isInternal() ? route('engagements.meetings', $engagement) : route('engagements.show', $engagement) }}">
+        {{-- On a phone the reference text is hidden, so the link carries its own name (EA-6, axe link-name). --}}
+        <a class="room-back" href="{{ $access->isInternal() ? route('engagements.meetings', $engagement) : route('engagements.show', $engagement) }}" aria-label="Back to {{ $engagement->reference }}">
             <x-icon name="chev" style="transform:rotate(180deg)" /> <span>{{ $engagement->reference }}</span>
         </a>
         <div class="room-title">

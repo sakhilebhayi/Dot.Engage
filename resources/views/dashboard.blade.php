@@ -70,7 +70,7 @@
                                 @endforeach
                             </ul>
                         @else
-                            <p class="desk-empty"><b>You are clear.</b>Nothing is waiting on you. Approvals, signatures and changes to review will show up here.</p>
+                            <p class="desk-empty"><b>Nothing is waiting on you.</b>Approvals, signatures and changes to review will show up here.</p>
                         @endif
                     </section>
 

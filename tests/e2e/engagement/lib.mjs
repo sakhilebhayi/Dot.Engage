@@ -31,7 +31,7 @@ export async function launch() {
 }
 
 export function php(code) {
-    return execFileSync('php', ['artisan', 'tinker', '--execute', code], { cwd: APP, env: { ...process.env, DB_DATABASE: DB, APP_ENV: 'local', APP_URL: BASE, LOG_FILE: LOG }, encoding: 'utf8' }).trim();
+    return execFileSync('php', ['artisan', 'tinker', '--execute', code], { cwd: APP, env: { ...process.env, DB_DATABASE: DB, APP_ENV: 'local', APP_URL: BASE, LOG_FILE: LOG, LOG_STACK: 'single', QUEUE_CONNECTION: 'sync', MAIL_MAILER: 'log' }, encoding: 'utf8' }).trim();
 }
 
 export function logTail(bytes = 400000) {
@@ -49,7 +49,8 @@ export async function latestCode(email, since) {
     for (let i = 0; i < 40; i++) {
         const log = logTail();
         const idx = log.lastIndexOf('To: ' + email);
-        const hits = [...log.matchAll(/Your Dot\.Engage code: (\d{6})/g)];
+        // EA-3 took the code out of the subject: read it from the body ("Use this code ... # 123456").
+        const hits = [...log.matchAll(/Use this code[\s\S]{0,600}?\b(\d{6})\b/g)];
         if (hits.length && logSize() > since && idx >= 0) return hits[hits.length - 1][1];
         await new Promise((r) => setTimeout(r, 250));
     }

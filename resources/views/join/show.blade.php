@@ -12,7 +12,7 @@
     <dl class="kv" style="margin-bottom:28px">
         <dt>Reference</dt><dd class="fig">{{ $engagement->reference }}</dd>
         <dt>You are</dt><dd>{{ $participant->name }} ({{ $participant->role->label() }})</dd>
-        <dt>What you can do</dt><dd>Read the agreement, discuss it, propose changes, join meetings@if($participant->hasCapability('sign')), and sign it@endif.</dd>
+        <dt>What you can do</dt><dd>Read the agreement, discuss it, propose changes{{ $participant->hasCapability('sign') ? ', join meetings and sign it' : ' and join meetings' }}.</dd>
         <dt>Link valid until</dt><dd><time data-local="day" datetime="{{ $participant->token_expires_at->toIso8601String() }}">{{ $participant->token_expires_at->format('j M Y') }}</time></dd>
     </dl>
 
