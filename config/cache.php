@@ -17,6 +17,10 @@ return [
 
     'default' => env('CACHE_STORE', 'database'),
 
+    // Rate-limiter counters live in files, not the SQLite database: every throttled request (the meeting room polls
+    // once a second per person) would otherwise add a database write. One host, so file counters are exact (EA-5).
+    'limiter' => env('CACHE_LIMITER_STORE', 'file'),
+
     /*
     |--------------------------------------------------------------------------
     | Cache Stores

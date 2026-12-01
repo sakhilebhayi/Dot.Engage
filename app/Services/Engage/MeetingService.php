@@ -10,6 +10,7 @@ use App\Models\MeetingSignal;
 use App\Notifications\EngagementNotice;
 use App\Support\Engage\Actor;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -24,6 +25,11 @@ class MeetingService
 {
     /** A joined person unseen this long is dropped from the roster. */
     private const LOST_DROP_SECONDS = 90;
+
+    /** Poll writes are spaced at least this far apart per attendee, and the room's sweep runs at most this often. */
+    private const TOUCH_EVERY_SECONDS = 5;
+
+    private const SWEEP_EVERY_SECONDS = 10;
 
     public function __construct(
         private readonly AuditTrail $audit,
@@ -220,6 +226,10 @@ class MeetingService
 
     public function touch(MeetingAttendee $attendee, array $state = []): void
     {
+        // A poll with nothing to report writes at most every few seconds; presence needs 20 (EA-5, P-01).
+        if ($state === [] && $attendee->last_seen_at && $attendee->last_seen_at->gt(now()->subSeconds(self::TOUCH_EVERY_SECONDS))) {
+            return;
+        }
         $attendee->forceFill(array_filter([
             'last_seen_at' => now(),
             'mic_on' => isset($state['mic']) ? (bool) $state['mic'] : null,
@@ -235,10 +245,15 @@ class MeetingService
         $meeting->refresh();
         $me->refresh();
 
-        // Someone whose tab died stays "not responding" for a while, then drops off the list.
-        MeetingAttendee::where('meeting_id', $meeting->id)->where('state', 'joined')->where('id', '!=', $me->id)
-            ->where('last_seen_at', '<', now()->subSeconds(self::LOST_DROP_SECONDS))
-            ->update(['state' => 'left', 'left_at' => now(), 'mic_on' => false, 'cam_on' => false, 'sharing' => false]);
+        // Someone whose tab died stays "not responding" for a while, then drops off the list. One poll per room does
+        // this every few seconds, not every poll; the same poll drops signalling older than an hour, which kept the
+        // table small only while engage:meetings-clean ran (paused under the essential-only order) (EA-5, P-01, F-04).
+        if (Cache::store(config('cache.limiter'))->add('engage.meeting-sweep.'.$meeting->id, 1, self::SWEEP_EVERY_SECONDS)) {
+            MeetingAttendee::where('meeting_id', $meeting->id)->where('state', 'joined')->where('id', '!=', $me->id)
+                ->where('last_seen_at', '<', now()->subSeconds(self::LOST_DROP_SECONDS))
+                ->update(['state' => 'left', 'left_at' => now(), 'mic_on' => false, 'cam_on' => false, 'sharing' => false]);
+            MeetingSignal::where('meeting_id', $meeting->id)->where('created_at', '<', now()->subHour())->delete();
+        }
 
         // Until the host lets someone in they see their own state and nothing of the room: no roster, no chat, no
         // signals except those addressed to them (EA-2, S-12).

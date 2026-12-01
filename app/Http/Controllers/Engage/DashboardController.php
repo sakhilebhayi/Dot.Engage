@@ -34,8 +34,11 @@ class DashboardController extends Controller
         $mine = EngagementParticipant::where('user_id', $user->id)->when(EngagementAccess::emailIsTrusted(), fn ($q) => $q->orWhere('email', $user->email))->pluck('id');
         $waiting = collect();
 
-        foreach (EngagementApproval::with(['version.contract', 'participant'])->whereIn('participant_id', $mine)->where('status', 'pending')->get() as $a) {
-            $e = Engagement::withoutGlobalScopes()->find($a->engagement_id);
+        // One query for the approvals and one for their engagements, not one per approval (EA-5, P-02).
+        $approvals = EngagementApproval::with(['version', 'participant'])->whereIn('participant_id', $mine)->where('status', 'pending')->get();
+        $approvalEngagements = Engagement::withoutGlobalScopes()->whereIn('id', $approvals->pluck('engagement_id')->unique())->get()->keyBy('id');
+        foreach ($approvals as $a) {
+            $e = $approvalEngagements->get($a->engagement_id);
             if ($e && $e->isOpen()) {
                 $waiting[] = ['engagement' => $e, 'what' => 'Approve version '.($a->version?->version_number ?? ''), 'url' => route('engagements.show', $e).'#approvals', 'since' => $a->requested_at];
             }
@@ -48,10 +51,12 @@ class DashboardController extends Controller
             }
         }
 
-        $reviewable = Engagement::where('team_id', $team->id)->whereIn('state', ['negotiation', 'awaiting_amendments'])->get();
+        // Only this person's engagements, with the count in the same query (EA-5, P-02).
+        $reviewable = Engagement::where('team_id', $team->id)->where('owner_id', $user->id)->whereIn('state', ['negotiation', 'awaiting_amendments'])
+            ->withCount(['amendments as proposed_count' => fn ($q) => $q->where('status', 'proposed')])->limit(50)->get();
         foreach ($reviewable as $e) {
-            $n = Amendment::where('engagement_id', $e->id)->where('status', 'proposed')->count();
-            if ($n > 0 && $e->owner_id === $user->id) {
+            $n = (int) $e->proposed_count;
+            if ($n > 0) {
                 $waiting[] = ['engagement' => $e, 'what' => $n.' '.str('change')->plural($n).' to review', 'url' => route('engagements.show', $e), 'since' => $e->state_changed_at];
             }
         }
