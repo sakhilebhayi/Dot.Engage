@@ -1,4 +1,4 @@
-_Last updated: 7 November 2026_
+_Last updated: 1 December 2026_
 
 This Privacy Policy explains how **BluePin Inc** ("BluePin", "we", "us", "our"), the company responsible for Dot.Engage, collects, uses, stores and shares personal information when you use Dot.Engage, whether you are a member of a business that uses it or someone invited to take part in an engagement. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
 
@@ -16,6 +16,7 @@ BluePin Inc is the responsible party for the personal information Dot.Engage pro
 - **History**: a record of what each participant did in an engagement (for example opened, commented, signed, joined a meeting), with time and, for participants, network address and browser.
 - **Meetings**: who was admitted, when they joined and left, and whether their microphone, camera and screen sharing were on. The audio and video travel between participants' browsers; Dot.Engage does not record or transcribe them. Short technical messages used to set up the connection are deleted within an hour.
 - **Technical information**: IP address, browser and device information and session activity, collected automatically for security and to keep you signed in.
+- **Security messages**: when your password, two-factor sign-in or email address changes we email you, and we record failed attempts to enter a one-time code so that an invitation link can be switched off if someone keeps guessing.
 
 ## 3. Why we process your information
 
@@ -27,7 +28,7 @@ BluePin Inc is the responsible party for the personal information Dot.Engage pro
 
 ## 4. Who sees what
 
-An invited person sees only the engagement they were invited to and only the documents shared with them. Members of the owning business see everything in their business's engagements. We do not sell personal information and we do not use it for advertising. Email is sent through the mail provider configured for the platform. If a deployment is set up to timestamp agreements with an independent authority, only the SHA-256 fingerprint of the evidence record is sent to it, never names or content.
+An invited person sees only the engagement they were invited to and only the documents shared with them. Members of the owning business see everything in their business's engagements. When an agreement is signed, everyone who signs it, and anyone the owning business lets see the history, can download its evidence record: it lists each signer's name, email address, the network address and browser they signed from, and the time. That is what makes the signature checkable later. Anyone who has a signed copy can check it on our public verification page, which shows a reference, a date and the number of signatures, never names. We do not sell personal information and we do not use it for advertising. Email is sent through the mail provider configured for the platform. If a deployment is set up to timestamp agreements with an independent authority, only the SHA-256 fingerprint of the evidence record is sent to it, never names or content.
 
 ## 5. Ecosystem single sign-on
 
@@ -39,7 +40,11 @@ Dot.Engage uses a small number of strictly necessary cookies to keep you signed 
 
 ## 7. How long we keep your information
 
-Account and engagement data are kept while the business keeps them. Signed agreements, their certificate, the evidence record and the history are kept for at least seven years because they may be needed as evidence, and a business that holds signed agreements cannot be deleted inside that period. Invitation links expire after 14 days unless a signing request or a completed agreement extends them, and can be revoked by the inviting business at any time. One-time codes expire within minutes.
+- **Engagements that end without a signed agreement** (cancelled, declined or expired) are removed 24 months after they ended, with their documents, the people in them, their messages, meetings and history.
+- **Signed agreements**, their certificate, the evidence record and the history are kept for seven years after signing because they may be needed as evidence, then removed the same way. A business that holds signed agreements inside that period cannot be deleted, and the agreements stay with the business when a member's account is closed.
+- **Accounts** are kept until they are deleted. Deleting your account does not delete your business's engagements: they belong to the business.
+- **Invitation links** expire after 14 days unless a signing request or a completed agreement extends them, and stop working as soon as the inviting business removes you. One-time codes expire within minutes. Read notifications are removed after six months.
+- **The history** of an engagement can't be edited, even to remove a name, because that is what makes it trustworthy. It is removed with the engagement at the end of the periods above.
 
 ## 8. How we protect your information
 
@@ -56,7 +61,7 @@ You have the right to:
 - ask us not to use your information for direct marketing; and
 - complain to the Information Regulator (South Africa) at [inforegulator.org.za](https://inforegulator.org.za) if you believe we processed your information unlawfully.
 
-To exercise these rights, contact our Information Officer at [privacy@infodot.co.za](mailto:privacy@infodot.co.za). Deleting a signed agreement, a signature or its evidence may not be possible where it forms evidence of an agreement between parties.
+Signed-in members can download what Dot.Engage holds about them from their profile page ("Your information"). Anyone, including invited people without an account, can ask our Information Officer at [privacy@infodot.co.za](mailto:privacy@infodot.co.za) for a copy or for deletion. We remove your name, email address, network addresses and browser details from engagements that are closed and no longer needed. Where an engagement is still open, or holds a signed agreement inside the seven-year period, we keep what is needed as evidence of the agreement between the parties and tell you so.
 
 ## 10. Children
 

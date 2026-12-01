@@ -21,6 +21,15 @@
 
         @livewire('profile.logout-other-browser-sessions-form')
 
+        <x-action-section>
+            <x-slot name="title">{{ __('Your information') }}</x-slot>
+            <x-slot name="description">{{ __('Download what Dot.Engage holds about you.') }}</x-slot>
+            <x-slot name="content">
+                <p class="prose-sm">{{ __('A file with your account, the engagements you take part in, what you wrote and your signatures. Documents other people added are not included. To have information removed, email privacy@infodot.co.za.') }}</p>
+                <p style="margin-top:14px"><a class="btn btn-quiet" href="{{ route('user.data-export') }}"><span>{{ __('Download my information') }}</span></a></p>
+            </x-slot>
+        </x-action-section>
+
         @if (Laravel\Jetstream\Jetstream::hasAccountDeletionFeatures())
             @livewire('profile.delete-user-form')
         @endif

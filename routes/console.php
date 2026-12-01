@@ -27,6 +27,10 @@ Schedule::command('engage:finalise-pending')->everyFiveMinutes()->withoutOverlap
 // End meetings nobody is in any more, and drop signalling messages older than an hour.
 Schedule::command('engage:meetings-clean')->everyFiveMinutes()->withoutOverlapping()->runInBackground()->appendOutputTo(storage_path('logs/engage-meetings.log'));
 
+// POPIA retention (EA-4): remove engagements past their retention period, documents, people and history included.
+// It sends no mail, so it is paused while the owner's essential-only cron order is on; run it by hand meanwhile.
+Schedule::command('engage:retention')->dailyAt('03:40')->withoutOverlapping()->runInBackground()->appendOutputTo(storage_path('logs/engage-retention.log'));
+
 // Recompute every recently active engagement's audit chain. A break is logged as an error.
 Schedule::command('engage:verify-audit')->dailyAt('03:20')->withoutOverlapping()->runInBackground()->appendOutputTo(storage_path('logs/engage-audit.log'));
 
