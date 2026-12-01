@@ -52,7 +52,12 @@
 
         <div class="field">
             <x-label for="email" value="{{ __('Email') }}" />
-            <x-input id="email" type="email" wire:model="state.email" required autocomplete="username" />
+            @if (config('dotsso.enabled'))
+                <x-input id="email" type="email" wire:model="state.email" required autocomplete="username" readonly aria-describedby="email-help" />
+                <p id="email-help" class="muted" style="font-size:var(--t-sm);margin-top:4px">{{ __('Your email comes from your InfoDot account. Change it there.') }}</p>
+            @else
+                <x-input id="email" type="email" wire:model="state.email" required autocomplete="username" />
+            @endif
             <x-input-error for="email" />
 
             @if (Laravel\Fortify\Features::enabled(Laravel\Fortify\Features::emailVerification()) && ! $this->user->hasVerifiedEmail())

@@ -41,11 +41,21 @@ final class EngagementAccess
 
         $participant = EngagementParticipant::query()
             ->where('engagement_id', $engagement->id)
-            ->where(fn ($q) => $q->where('user_id', $user->id)->orWhere('email', $user->email))
+            ->where(fn ($q) => $q->where('user_id', $user->id)->when(self::emailIsTrusted(), fn ($q) => $q->orWhere('email', $user->email)))
             ->whereNull('revoked_at')
             ->first();
 
         return new self($engagement, $user, $participant, $request);
+    }
+
+    /**
+     * A signed-in person's email address identifies them only when it came from InfoDot's central sign-in, where it is
+     * verified and cannot be edited here. Otherwise anyone in the business could type an invited party's address into
+     * their profile and take over that party's record, signature included (EA-3, S-20).
+     */
+    public static function emailIsTrusted(): bool
+    {
+        return (bool) config('dotsso.enabled');
     }
 
     public static function forParticipant(Engagement $engagement, EngagementParticipant $participant, ?Request $request = null): ?self

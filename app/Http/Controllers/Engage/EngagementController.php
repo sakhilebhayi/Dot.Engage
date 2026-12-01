@@ -200,7 +200,7 @@ class EngagementController extends Controller
             return back()->withInput()->withErrors(['email' => $e->getMessage()]);
         }
 
-        return redirect()->route('engagements.people', $engagement)->with('status', $party->is_host ? $data['name'].' was added.' : 'Invitation sent to '.$data['email'].'.');
+        return redirect()->route('engagements.people', $engagement)->with('status', $party->is_host ? $data['name'].' was added.' : 'Invitation queued for '.$data['email'].'. If it cannot be delivered, you will see it in your notifications.');
     }
 
     public function revoke(Request $request, Engagement $engagement, EngagementParticipant $participant): RedirectResponse
@@ -228,7 +228,7 @@ class EngagementController extends Controller
             return redirect()->route('engagements.people', $engagement)->withErrors(['people' => $e->getMessage()]);
         }
 
-        return redirect()->route('engagements.people', $engagement)->with('status', 'A fresh invitation went to '.$participant->email.'. The old link no longer works.');
+        return redirect()->route('engagements.people', $engagement)->with('status', 'A fresh invitation is queued for '.$participant->email.'.');
     }
 
     public function meetings(Request $request, Engagement $engagement)

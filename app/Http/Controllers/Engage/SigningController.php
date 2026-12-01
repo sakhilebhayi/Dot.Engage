@@ -212,7 +212,7 @@ class SigningController extends Controller
 
         $sent = $this->signing->remind($signer, $access->actor($request));
 
-        return response()->json(['sent' => $sent, 'message' => $sent ? 'Reminder sent.' : 'No reminder was sent. The signer may have signed, or the limit was reached.'], $sent ? 200 : 422);
+        return response()->json(['sent' => $sent, 'message' => $sent ? 'Reminder queued for delivery.' : 'No reminder was sent. The signer may have signed, or the limit was reached.'], $sent ? 200 : 422);
     }
 
     public function reassign(Request $request, Engagement $engagement, SigningSigner $signer): JsonResponse

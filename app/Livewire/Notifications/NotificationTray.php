@@ -15,6 +15,24 @@ class NotificationTray extends Component
         $user->notifications()->where('id', $notificationId)->update(['read_at' => now()]);
     }
 
+    /** Opening a notice marks it read, then goes where it points, on this site only (EA-3, E-09). */
+    public function open(string $notificationId): void
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        $notification = $user->notifications()->where('id', $notificationId)->first();
+        if (! $notification) {
+            return;
+        }
+        $notification->markAsRead();
+
+        $url = (string) ($notification->data['url'] ?? '');
+        $host = parse_url($url, PHP_URL_HOST);
+        if ($url !== '' && ($host === null ? str_starts_with($url, '/') && ! str_starts_with($url, '//') : $host === request()->getHost())) {
+            $this->redirect($url);
+        }
+    }
+
     public function markAllRead(): void
     {
         /** @var User $user */

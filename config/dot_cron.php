@@ -15,5 +15,12 @@ return [
     ],
 
     // This platform's scheduled jobs that send email or notifications (matched against the command or name).
-    'essential' => [],
+    // EA-3 (E-01/F-02): engage:housekeeping sends signing reminders, expiry warnings and expiry notices;
+    // engage:finalise-pending produces and emails a signed agreement whose first finishing attempt failed.
+    // Full names on purpose: a short needle such as 'engage:' would also wake dotengage:team-activity-report.
+    // engage:meetings-clean and engage:verify-audit send no mail and stay paused under the owner's order.
+    'essential' => [
+        'engage:housekeeping',
+        'engage:finalise-pending',
+    ],
 ];
