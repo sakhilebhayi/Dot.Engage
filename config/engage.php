@@ -38,6 +38,11 @@ return [
         'tsa_timeout' => (int) env('ENGAGE_TSA_TIMEOUT', 8),
         // 32 random bytes, base64. Leave empty to derive the seal key from APP_KEY.
         'seal_seed' => env('ENGAGE_SEAL_SEED'),
+        // Public keys (hex, comma separated) of earlier seal keys whose seals /verify still accepts. The current key is
+        // always accepted. When ENGAGE_SEAL_SEED is set, the key derived from APP_KEY stays accepted too unless
+        // ENGAGE_SEAL_TRUST_APP_KEY=false, so agreements sealed before the switch keep verifying.
+        'seal_trusted_keys' => array_values(array_filter(array_map('trim', explode(',', (string) env('ENGAGE_SEAL_TRUSTED_KEYS', ''))))),
+        'seal_trust_app_key' => (bool) env('ENGAGE_SEAL_TRUST_APP_KEY', true),
         // After completion, outside signers keep access to download the signed copy for this many days.
         'completed_access_days' => (int) env('ENGAGE_COMPLETED_ACCESS_DAYS', 90),
     ],

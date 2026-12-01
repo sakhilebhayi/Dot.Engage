@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\Engage\RetainedRecords;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -23,6 +24,15 @@ class User extends Authenticatable
     use HasTeams;
     use Notifiable;
     use TwoFactorAuthenticatable;
+
+    /**
+     * Deleting a user must never take a business's engagements, documents or signed agreements with it: those rows
+     * reference the user with keys that cascade. Every delete path (the profile page, an operator, a test) passes here.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(fn (User $user) => RetainedRecords::assertNoneFor($user));
+    }
 
     /**
      * The attributes that are mass assignable.
