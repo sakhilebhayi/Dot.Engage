@@ -37,6 +37,8 @@ class MeetingController extends Controller
         $participant = $access->participantRecord();
         $row = MeetingAttendee::where('meeting_id', $meeting->id)->where(fn ($q) => $participant ? $q->where('participant_id', $participant->id) : $q->where('user_id', $access->user?->id))->first();
         abort_unless($row, 409, 'Enter the meeting first.');
+        // Someone the host removed or turned away gets nothing more from the room (EA-2, S-12).
+        abort_if(in_array($row->state, ['removed', 'denied'], true), 403, 'The host removed you from this meeting.');
 
         // A second tab or device replaces the first one, so nobody is in the call twice.
         $client = (string) $request->header('X-Client-Id', $request->input('client_id', ''));
@@ -115,7 +117,9 @@ class MeetingController extends Controller
             return response()->view('meetings.over', ['meeting' => $meeting, 'engagement' => $engagement, 'access' => $access], 410);
         }
 
+        // Relay credentials are handed out only once someone is admitted (join and ice below), never with the page.
         $ice = app(IceConfig::class)->forUser($access->name());
+        $ice['servers'] = array_values(array_filter($ice['servers'], fn (array $server) => ! isset($server['credential'])));
 
         return view('meetings.room', [
             'meeting' => $meeting, 'engagement' => $engagement->load('parties'), 'access' => $access,
@@ -182,7 +186,8 @@ class MeetingController extends Controller
     public function ice(Request $request, string $roomKey): JsonResponse
     {
         [$meeting, , $access] = $this->resolve($request, $roomKey);
-        $this->attendee($request, $meeting, $access);
+        $me = $this->attendee($request, $meeting, $access);
+        abort_unless($me->state === 'joined', 403, 'Join the meeting first.');
         $ice = app(IceConfig::class)->forUser($access->name());
 
         return response()->json(['ice' => $ice['servers'], 'relay' => $ice['relay']])->header('Cache-Control', 'no-store');

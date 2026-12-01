@@ -105,7 +105,20 @@ class JoinController extends Controller
         abort_unless($participant, 410);
         $engagement = $participant->engagement()->withoutGlobalScopes()->first();
 
-        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+        // Declining switches the person off for good, so it needs the emailed code like everything else: a forwarded
+        // link alone is not enough (EA-2, S-11).
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500'], 'code' => ['required', 'string', 'max:12']]);
+        $result = $this->access->checkCode($participant, $engagement, $data['code'], $request);
+        if ($result !== 'ok') {
+            $request->session()->put('join.code_sent.'.$participant->id, true);
+
+            return redirect()->route('join.show', $token)->withErrors(['decline' => match ($result) {
+                'wrong' => 'That code is not right. Check the latest email and try again.',
+                'expired' => 'That code has expired. Ask for a new one.',
+                'locked' => 'Too many wrong tries. Ask for a new code.',
+                default => 'Ask for a code first: we email it to you so nobody else can decline for you.',
+            }]);
+        }
         $participant->forceFill(['declined_at' => now(), 'decline_reason' => $data['reason'] ?? null])->save();
         app(AuditTrail::class)->record($engagement, 'participant.declined_invitation', Actor::participant($participant, $request), $participant, ['reason' => $data['reason'] ?? null]);
         app(EngagementService::class)->notifyOthers($engagement, $participant, 'invitation_declined', $participant->name.' declined the invitation', route('engagements.people', $engagement));
@@ -127,5 +140,19 @@ class JoinController extends Controller
         [$local, $domain] = array_pad(explode('@', $email, 2), 2, '');
 
         return mb_substr($local, 0, 1).str_repeat('•', max(2, mb_strlen($local) - 1)).'@'.$domain;
+    }
+
+    /** Forget every engagement this browser holds as a guest, then start a fresh session. */
+    public function signOut(Request $request): RedirectResponse
+    {
+        $held = (array) $request->session()->get(EngagementAccess::SESSION_KEY, []);
+        $request->session()->forget(EngagementAccess::SESSION_KEY);
+        foreach (array_keys($held) as $engagementId) {
+            $request->session()->forget(EngagementAccess::SESSION_KEY.'_at.'.$engagementId);
+        }
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect('/')->with('status', 'You are signed out on this browser. Your invitation link and a new code will let you back in.');
     }
 }

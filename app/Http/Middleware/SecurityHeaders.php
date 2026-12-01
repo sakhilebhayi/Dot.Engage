@@ -67,8 +67,9 @@ class SecurityHeaders
             ."img-src 'self' data: blob: https://ui-avatars.com; "
             ."media-src 'self' blob:; "
             ."worker-src 'self' blob:; "
-            // Local development talks to Reverb over plaintext ws:; production websockets are wss: only.
-            ."connect-src 'self'".(app()->isLocal() ? ' ws:' : '').'; '
+            // Local development talks to Reverb over plaintext ws:; production websockets are wss: only. Debug must be
+            // on as well: production ran with APP_ENV=local and so shipped ws: to every visitor (EA-2, S-04).
+            ."connect-src 'self'".(app()->isLocal() && config('app.debug') ? ' ws:' : '').'; '
             ."frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; "
             ."form-action 'self' https://infodot.co.za https://*.infodot.co.za; "
             .'report-uri /csp-report';

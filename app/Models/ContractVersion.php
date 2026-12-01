@@ -34,7 +34,7 @@ class ContractVersion extends Model
 
     public function contract(): BelongsTo
     {
-        return $this->belongsTo(Contract::class);
+        return $this->belongsTo(Contract::class)->withoutGlobalScope('team');
     }
 
     public function creator(): BelongsTo

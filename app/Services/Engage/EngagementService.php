@@ -98,6 +98,12 @@ class EngagementService
 
         $teamMember = $party->is_host ? $engagement->team->allUsers()->first(fn (User $u) => mb_strtolower($u->email) === $email) : null;
 
+        // Running the engagement (admin, manager) is for members of the business. Anyone without an account in it
+        // joins as an outside party, whichever side they are listed on (EA-2, S-13). Outside counsel may still review.
+        if (! $teamMember && $role->managesEngagement()) {
+            $role = ParticipantRole::External;
+        }
+
         $participant = DB::transaction(function () use ($engagement, $party, $name, $email, $role, $capabilities, $required, $invitedBy, $teamMember, $existing) {
             $attributes = [
                 'engagement_id' => $engagement->id,
@@ -153,6 +159,9 @@ class EngagementService
     /** Send the invitation again with a fresh link (the old one stops working). */
     public function resendInvitation(Engagement $engagement, EngagementParticipant $participant, Actor $actor, string $invitedByName): void
     {
+        if (! $participant->isActive()) {
+            throw new InvalidArgumentException($participant->name.' was removed or declined. Invite them again to give them access.');
+        }
         $this->access->sendInvitation($participant->fresh(), $engagement, $invitedByName, $actor);
         $this->states->sync($engagement, $actor);
     }

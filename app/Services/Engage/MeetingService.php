@@ -76,6 +76,9 @@ class MeetingService
 
     public function inviteTo(Engagement $engagement, Meeting $meeting, $participant, string $message): void
     {
+        if (! $participant->isActive()) {
+            return; // EA-2, S-03: never re-admit a removed person through a meeting invitation
+        }
         if ($participant->user_id && $participant->user) {
             $participant->user->notify(new EngagementNotice($engagement, 'meeting_invited', $message, route('meetings.room', $meeting->room_key), 'Join the meeting'));
 
@@ -237,7 +240,11 @@ class MeetingService
             ->where('last_seen_at', '<', now()->subSeconds(self::LOST_DROP_SECONDS))
             ->update(['state' => 'left', 'left_at' => now(), 'mic_on' => false, 'cam_on' => false, 'sharing' => false]);
 
-        $roster = MeetingAttendee::where('meeting_id', $meeting->id)->whereIn('state', ['waiting', 'joined', 'admitted'])->orderBy('id')->get()
+        // Until the host lets someone in they see their own state and nothing of the room: no roster, no chat, no
+        // signals except those addressed to them (EA-2, S-12).
+        $inside = in_array($me->state, ['joined', 'admitted'], true);
+
+        $roster = ! $inside ? collect() : MeetingAttendee::where('meeting_id', $meeting->id)->whereIn('state', ['waiting', 'joined', 'admitted'])->orderBy('id')->get()
             ->map(fn (MeetingAttendee $a) => [
                 'id' => $a->id, 'name' => $a->name, 'is_host' => $a->is_host, 'state' => $a->state === 'joined' && ! $a->isPresent() ? 'lost' : $a->state,
                 'mic' => $a->mic_on, 'cam' => $a->cam_on, 'sharing' => $a->sharing, 'quality' => $a->quality, 'me' => $a->id === $me->id,
@@ -245,7 +252,9 @@ class MeetingService
 
         $signals = MeetingSignal::where('meeting_id', $meeting->id)
             ->where('id', '>', $since)
-            ->where(fn ($q) => $q->where('to_attendee_id', $me->id)->orWhere(fn ($q) => $q->whereNull('to_attendee_id')->where('from_attendee_id', '!=', $me->id)))
+            ->where(fn ($q) => $inside
+                ? $q->where('to_attendee_id', $me->id)->orWhere(fn ($q) => $q->whereNull('to_attendee_id')->where('from_attendee_id', '!=', $me->id))
+                : $q->where('to_attendee_id', $me->id))
             ->orderBy('id')->limit(200)->get(['id', 'from_attendee_id', 'type', 'payload']);
 
         return [
@@ -268,9 +277,13 @@ class MeetingService
         if ($from->state !== 'joined') {
             throw new InvalidArgumentException('Join the meeting first.');
         }
-        if ($type === 'state' && ! $from->is_host && str_contains($payload, 'command')) {
+        if ($type === 'state' && ! $from->is_host) {
+            // Decode before looking: an escaped key ("\u0063ommand") is still a command (EA-2, S-17).
             $decoded = json_decode($payload, true);
-            if (is_array($decoded) && array_key_exists('command', $decoded)) {
+            if (! is_array($decoded)) {
+                throw new InvalidArgumentException('That signal is not valid.');
+            }
+            if (array_key_exists('command', $decoded)) {
                 throw new InvalidArgumentException('Only the host can send that.');
             }
         }

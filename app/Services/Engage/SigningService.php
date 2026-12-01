@@ -244,6 +244,11 @@ class SigningService
     private function sendSigningRequest(SigningSigner $signer, Engagement $engagement, bool $reminder): void
     {
         $participant = $signer->participant;
+        // A removed or declined person is not asked to sign and gets no new link (EA-2, S-03): the sender reassigns
+        // or cancels.
+        if (! $participant || ! $participant->isActive()) {
+            return;
+        }
         $message = $reminder
             ? 'Reminder: '.$engagement->owner->name.' is waiting for your signature on '.$engagement->title
             : $engagement->owner->name.' asked you to sign '.$engagement->title;
@@ -459,7 +464,8 @@ class SigningService
     public function remind(SigningSigner $signer, Actor $actor): bool
     {
         $envelope = $signer->envelope;
-        if (! $envelope->isActive() || ! in_array($signer->status, ['notified', 'viewed'], true) || $signer->reminder_count >= (int) config('engage.signing.max_reminders')) {
+        if (! $envelope->isActive() || ! in_array($signer->status, ['notified', 'viewed'], true) || $signer->reminder_count >= (int) config('engage.signing.max_reminders')
+            || ! $signer->participant?->isActive()) {
             return false;
         }
         $engagement = Engagement::withoutGlobalScopes()->findOrFail($envelope->engagement_id);

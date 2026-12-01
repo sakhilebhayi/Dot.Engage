@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\Engage\Actor;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
  * Who is looking at an engagement and what they may do. Every controller and Livewire component asks this class,
@@ -71,7 +72,11 @@ final class EngagementAccess
         $participantId = $held[$engagement->id] ?? null;
         if ($participantId) {
             $participant = EngagementParticipant::query()->where('engagement_id', $engagement->id)->find($participantId);
-            if ($participant && $participant->verified_at && $participant->verified_at->gt(now()->subHours((int) config('engage.session_hours', 12)))) {
+            // The window is measured from when THIS browser session entered the code (EA-2, S-15). Sessions opened
+            // before that change carry no time and fall back to the person's last verification.
+            $at = $request->session()->get(self::SESSION_KEY.'_at.'.$engagement->id);
+            $since = $at ? Carbon::createFromTimestamp((int) $at) : $participant?->verified_at;
+            if ($participant && $since && $since->gt(now()->subHours((int) config('engage.session_hours', 12)))) {
                 return self::forParticipant($engagement, $participant, $request);
             }
         }

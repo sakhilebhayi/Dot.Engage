@@ -67,6 +67,7 @@
             <p class="rail-note">
                 @if ($access->isExternal())
                     You joined as {{ $access->participant->name }}. You can only see this engagement.
+                    <form method="post" action="{{ route('guest.sign-out') }}" style="margin-top:8px">@csrf<button class="linkbtn" type="submit">Sign out on this computer</button></form>
                 @else
                     Opened as {{ $access->name() }}.
                 @endif

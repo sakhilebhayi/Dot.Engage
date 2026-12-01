@@ -28,6 +28,15 @@ class NewConversation extends Component
         ]);
 
         $team = Auth::user()->currentTeam;
+        // Only people in this business can be added to its team chat (EA-2, S-18).
+        $members = $team ? $team->allUsers()->pluck('id')->map(fn ($id) => (int) $id)->all() : [];
+        foreach ($this->selectedUsers as $userId) {
+            if (! in_array((int) $userId, $members, true)) {
+                $this->addError('selectedUsers', 'Only people in your business can be added.');
+
+                return;
+            }
+        }
 
         $conversation = Conversation::create([
             'team_id' => $team->id,

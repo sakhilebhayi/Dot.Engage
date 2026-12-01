@@ -25,12 +25,12 @@ class DocumentComment extends Model
 
     public function engagement(): BelongsTo
     {
-        return $this->belongsTo(Engagement::class);
+        return $this->belongsTo(Engagement::class)->withoutGlobalScope('team');
     }
 
     public function contract(): BelongsTo
     {
-        return $this->belongsTo(Contract::class);
+        return $this->belongsTo(Contract::class)->withoutGlobalScope('team');
     }
 
     public function version(): BelongsTo

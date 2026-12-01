@@ -222,7 +222,11 @@ class EngagementController extends Controller
         $access = $this->access($request, $engagement, 'manage_participants');
         abort_unless($participant->engagement_id === $engagement->id && ! $participant->user_id, 404);
 
-        $this->engagements->resendInvitation($engagement, $participant, $access->actor($request), $request->user()?->name ?? $access->name());
+        try {
+            $this->engagements->resendInvitation($engagement, $participant, $access->actor($request), $request->user()?->name ?? $access->name());
+        } catch (InvalidArgumentException $e) {
+            return redirect()->route('engagements.people', $engagement)->withErrors(['people' => $e->getMessage()]);
+        }
 
         return redirect()->route('engagements.people', $engagement)->with('status', 'A fresh invitation went to '.$participant->email.'. The old link no longer works.');
     }
@@ -300,7 +304,7 @@ class EngagementController extends Controller
         ]);
 
         $role = ParticipantRole::from($data['role']);
-        if (! $participant->party?->is_host && $role->isInternalKind()) {
+        if ((! $participant->party?->is_host && $role->isInternalKind()) || (! $participant->user_id && $role->managesEngagement())) {
             $role = ParticipantRole::External;
         }
         $participant->forceFill(['role' => $role, 'capabilities' => array_values($data['capabilities'] ?? []), 'required' => (bool) ($data['required'] ?? false)])->save();

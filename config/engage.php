@@ -12,6 +12,8 @@ return [
     'invitation_days' => (int) env('ENGAGE_INVITATION_DAYS', 14),
     'code_minutes' => (int) env('ENGAGE_CODE_MINUTES', 10),
     'code_attempts' => (int) env('ENGAGE_CODE_ATTEMPTS', 5),
+    // Wrong codes allowed over the whole life of one invitation link; then the link stops working and the owner is told.
+    'code_failures_max' => (int) env('ENGAGE_CODE_FAILURES_MAX', 15),
     'code_resend_seconds' => (int) env('ENGAGE_CODE_RESEND_SECONDS', 60),
     'session_hours' => (int) env('ENGAGE_SESSION_HOURS', 12),
 

@@ -21,7 +21,8 @@ class IceConfig
         $relay = false;
         if ($turn) {
             if ($secret = config('engage.rtc.turn_secret')) {
-                $username = (time() + (int) config('engage.rtc.turn_ttl')).':'.preg_replace('/[^A-Za-z0-9_.-]/', '', $identity);
+                // The relay sees an opaque label, never the person's name (EA-2, S-17).
+                $username = (time() + (int) config('engage.rtc.turn_ttl')).':p'.substr(hash('sha256', $identity), 0, 16);
                 $servers[] = ['urls' => array_values($turn), 'username' => $username, 'credential' => base64_encode(hash_hmac('sha1', $username, (string) $secret, true))];
                 $relay = true;
             } elseif (config('engage.rtc.turn_username') && config('engage.rtc.turn_credential')) {

@@ -81,7 +81,7 @@ class Engagement extends Model
 
     public function contracts(): HasMany
     {
-        return $this->hasMany(Contract::class);
+        return $this->hasMany(Contract::class)->withoutGlobalScope('team');
     }
 
     public function messages(): HasMany
