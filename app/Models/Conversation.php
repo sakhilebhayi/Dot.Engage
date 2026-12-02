@@ -21,19 +21,25 @@ class Conversation extends Model
         'last_message_at',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'is_group' => 'boolean',
-            'last_message_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'is_group' => 'boolean',
+        'last_message_at' => 'datetime',
+    ];
 
+    /**
+     * @return BelongsTo<Team, $this>
+     */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
     }
 
+    /**
+     * @return BelongsToMany<User, $this>
+     */
     public function participants(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'conversation_participants')
@@ -41,11 +47,17 @@ class Conversation extends Model
             ->withTimestamps();
     }
 
+    /**
+     * @return HasMany<Message, $this>
+     */
     public function messages(): HasMany
     {
         return $this->hasMany(Message::class);
     }
 
+    /**
+     * @return HasMany<Message, $this>
+     */
     public function latestMessage(): HasMany
     {
         return $this->hasMany(Message::class)->latest()->limit(1);

@@ -13,32 +13,44 @@ class Meeting extends Model
         'waiting_room', 'locked', 'started_at', 'ended_at', 'ended_reason', 'contract_id',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'scheduled_for' => 'datetime',
-            'started_at' => 'datetime',
-            'ended_at' => 'datetime',
-            'waiting_room' => 'boolean',
-            'locked' => 'boolean',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'scheduled_for' => 'datetime',
+        'started_at' => 'datetime',
+        'ended_at' => 'datetime',
+        'waiting_room' => 'boolean',
+        'locked' => 'boolean',
+    ];
 
+    /**
+     * @return BelongsTo<Engagement, $this>
+     */
     public function engagement(): BelongsTo
     {
         return $this->belongsTo(Engagement::class)->withoutGlobalScope('team');
     }
 
+    /**
+     * @return BelongsTo<Contract, $this>
+     */
     public function contract(): BelongsTo
     {
         return $this->belongsTo(Contract::class)->withoutGlobalScope('team');
     }
 
+    /**
+     * @return HasMany<MeetingAttendee, $this>
+     */
     public function attendees(): HasMany
     {
         return $this->hasMany(MeetingAttendee::class);
     }
 
+    /**
+     * @return HasMany<MeetingSignal, $this>
+     */
     public function signals(): HasMany
     {
         return $this->hasMany(MeetingSignal::class);

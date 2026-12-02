@@ -15,6 +15,9 @@ class MessageAttachment extends Model
         'file_size',
     ];
 
+    /**
+     * @return BelongsTo<Message, $this>
+     */
     public function message(): BelongsTo
     {
         return $this->belongsTo(Message::class);

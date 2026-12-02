@@ -16,34 +16,43 @@ class EngagementParticipant extends Model
 
     protected $hidden = ['access_token_hash', 'otp_hash'];
 
-    protected function casts(): array
-    {
-        return [
-            'role' => ParticipantRole::class,
-            'capabilities' => 'array',
-            'required' => 'boolean',
-            'invitation_sent_at' => 'datetime',
-            'accepted_at' => 'datetime',
-            'declined_at' => 'datetime',
-            'revoked_at' => 'datetime',
-            'token_expires_at' => 'datetime',
-            'otp_sent_at' => 'datetime',
-            'otp_expires_at' => 'datetime',
-            'verified_at' => 'datetime',
-            'last_seen_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'role' => ParticipantRole::class,
+        'capabilities' => 'array',
+        'required' => 'boolean',
+        'invitation_sent_at' => 'datetime',
+        'accepted_at' => 'datetime',
+        'declined_at' => 'datetime',
+        'revoked_at' => 'datetime',
+        'token_expires_at' => 'datetime',
+        'otp_sent_at' => 'datetime',
+        'otp_expires_at' => 'datetime',
+        'verified_at' => 'datetime',
+        'last_seen_at' => 'datetime',
+    ];
 
+    /**
+     * @return BelongsTo<Engagement, $this>
+     */
     public function engagement(): BelongsTo
     {
         return $this->belongsTo(Engagement::class)->withoutGlobalScope('team');
     }
 
+    /**
+     * @return BelongsTo<EngagementParty, $this>
+     */
     public function party(): BelongsTo
     {
         return $this->belongsTo(EngagementParty::class, 'party_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

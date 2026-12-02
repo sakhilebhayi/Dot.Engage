@@ -15,29 +15,38 @@ class SigningSigner extends Model
         'last_reminded_at', 'reassigned_to_id',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'notified_at' => 'datetime',
-            'viewed_at' => 'datetime',
-            'signed_at' => 'datetime',
-            'declined_at' => 'datetime',
-            'consent_at' => 'datetime',
-            'identity_verified_at' => 'datetime',
-            'last_reminded_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'notified_at' => 'datetime',
+        'viewed_at' => 'datetime',
+        'signed_at' => 'datetime',
+        'declined_at' => 'datetime',
+        'consent_at' => 'datetime',
+        'identity_verified_at' => 'datetime',
+        'last_reminded_at' => 'datetime',
+    ];
 
+    /**
+     * @return BelongsTo<SigningEnvelope, $this>
+     */
     public function envelope(): BelongsTo
     {
         return $this->belongsTo(SigningEnvelope::class, 'envelope_id');
     }
 
+    /**
+     * @return BelongsTo<EngagementParticipant, $this>
+     */
     public function participant(): BelongsTo
     {
         return $this->belongsTo(EngagementParticipant::class, 'participant_id');
     }
 
+    /**
+     * @return HasMany<SigningField, $this>
+     */
     public function fields(): HasMany
     {
         return $this->hasMany(SigningField::class, 'signer_id');

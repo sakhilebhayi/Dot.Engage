@@ -15,11 +15,17 @@ class EngagementParty extends Model
         return ['is_host' => 'boolean'];
     }
 
+    /**
+     * @return BelongsTo<Engagement, $this>
+     */
     public function engagement(): BelongsTo
     {
         return $this->belongsTo(Engagement::class)->withoutGlobalScope('team');
     }
 
+    /**
+     * @return HasMany<EngagementParticipant, $this>
+     */
     public function participants(): HasMany
     {
         return $this->hasMany(EngagementParticipant::class, 'party_id');

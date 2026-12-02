@@ -19,23 +19,32 @@ class ContractSignature extends Model
         'signed_at',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'signed_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'signed_at' => 'datetime',
+    ];
 
+    /**
+     * @return BelongsTo<Contract, $this>
+     */
     public function contract(): BelongsTo
     {
         return $this->belongsTo(Contract::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * @return BelongsTo<ContractExternalSigner, $this>
+     */
     public function externalSigner(): BelongsTo
     {
         return $this->belongsTo(ContractExternalSigner::class);

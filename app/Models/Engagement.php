@@ -21,20 +21,20 @@ class Engagement extends Model
         'agreed_version_id', 'agreed_at',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'state' => EngagementState::class,
-            'kind' => EngagementKind::class,
-            'state_changed_at' => 'datetime',
-            'expires_at' => 'datetime',
-            'completed_at' => 'datetime',
-            'cancelled_at' => 'datetime',
-            'declined_at' => 'datetime',
-            'expired_at' => 'datetime',
-            'agreed_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'state' => EngagementState::class,
+        'kind' => EngagementKind::class,
+        'state_changed_at' => 'datetime',
+        'expires_at' => 'datetime',
+        'completed_at' => 'datetime',
+        'cancelled_at' => 'datetime',
+        'declined_at' => 'datetime',
+        'expired_at' => 'datetime',
+        'agreed_at' => 'datetime',
+    ];
 
     public function getRouteKeyName(): string
     {
@@ -59,61 +59,97 @@ class Engagement extends Model
             ->orWhereHas('parties', fn ($p) => $p->where('name', 'like', $like)));
     }
 
+    /**
+     * @return BelongsTo<Team, $this>
+     */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
     }
 
+    /**
+     * @return HasMany<EngagementParty, $this>
+     */
     public function parties(): HasMany
     {
         return $this->hasMany(EngagementParty::class)->orderBy('position');
     }
 
+    /**
+     * @return HasMany<EngagementParticipant, $this>
+     */
     public function participants(): HasMany
     {
         return $this->hasMany(EngagementParticipant::class);
     }
 
+    /**
+     * @return HasMany<Contract, $this>
+     */
     public function contracts(): HasMany
     {
         return $this->hasMany(Contract::class)->withoutGlobalScope('team');
     }
 
+    /**
+     * @return HasMany<EngagementMessage, $this>
+     */
     public function messages(): HasMany
     {
         return $this->hasMany(EngagementMessage::class);
     }
 
+    /**
+     * @return HasMany<DocumentComment, $this>
+     */
     public function comments(): HasMany
     {
         return $this->hasMany(DocumentComment::class);
     }
 
+    /**
+     * @return HasMany<Amendment, $this>
+     */
     public function amendments(): HasMany
     {
         return $this->hasMany(Amendment::class);
     }
 
+    /**
+     * @return HasMany<EngagementApproval, $this>
+     */
     public function approvals(): HasMany
     {
         return $this->hasMany(EngagementApproval::class);
     }
 
+    /**
+     * @return HasMany<SigningEnvelope, $this>
+     */
     public function envelopes(): HasMany
     {
         return $this->hasMany(SigningEnvelope::class);
     }
 
+    /**
+     * @return HasMany<Meeting, $this>
+     */
     public function meetings(): HasMany
     {
         return $this->hasMany(Meeting::class);
     }
 
+    /**
+     * @return HasMany<EngagementAuditEvent, $this>
+     */
     public function auditEvents(): HasMany
     {
         return $this->hasMany(EngagementAuditEvent::class);

@@ -14,11 +14,17 @@ class EngagementApproval extends Model
         return ['requested_at' => 'datetime', 'decided_at' => 'datetime'];
     }
 
+    /**
+     * @return BelongsTo<EngagementParticipant, $this>
+     */
     public function participant(): BelongsTo
     {
         return $this->belongsTo(EngagementParticipant::class);
     }
 
+    /**
+     * @return BelongsTo<ContractVersion, $this>
+     */
     public function version(): BelongsTo
     {
         return $this->belongsTo(ContractVersion::class, 'contract_version_id');
