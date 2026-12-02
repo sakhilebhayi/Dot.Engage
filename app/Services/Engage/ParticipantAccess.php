@@ -40,12 +40,13 @@ class ParticipantAccess
         $token = Str::random(64);
         $expires = $expires ? Carbon::instance($expires) : now()->addDays((int) config('engage.invitation_days'));
 
-        // Each email gets its own link; earlier links keep working until they expire (EA-3, E-03). The newest ten are kept.
+        // Each email gets its own link; earlier links keep working until they expire (EA-3, E-03). Expired links are dropped,
+        // and the newest fifty are kept, so an emailed link is not killed by a handful of later notices (EA-8, N-E1).
         DB::table('engagement_participant_links')->insert([
             'participant_id' => $participant->id, 'token_hash' => hash('sha256', $token), 'expires_at' => $expires, 'created_at' => now(),
         ]);
-        $keep = DB::table('engagement_participant_links')->where('participant_id', $participant->id)->orderByDesc('id')->limit(10)->pluck('id');
-        DB::table('engagement_participant_links')->where('participant_id', $participant->id)->whereNotIn('id', $keep)->delete();
+        $keep = DB::table('engagement_participant_links')->where('participant_id', $participant->id)->orderByDesc('id')->limit(50)->pluck('id');
+        DB::table('engagement_participant_links')->where('participant_id', $participant->id)->where(fn ($q) => $q->whereNotIn('id', $keep)->orWhere('expires_at', '<', now()))->delete();
 
         $participant->forceFill([
             'token_expires_at' => $participant->token_expires_at && $participant->token_expires_at->gt($expires) ? $participant->token_expires_at : $expires,
