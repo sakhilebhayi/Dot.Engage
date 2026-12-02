@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Engagement;
 use App\Services\Engage\AuditTrail;
 use App\Support\Engage\Actor;
+use App\Support\Engage\MailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -54,7 +55,7 @@ class EngagementNotice extends Notification implements ShouldQueue
             ->subject($this->message.' · '.$this->engagement->reference)
             ->greeting('Hello,')
             ->line($this->message)
-            ->line('Engagement: **'.$this->engagement->title.'** ('.$this->engagement->reference.')')
+            ->line('Engagement: **'.MailText::plain($this->engagement->title).'** ('.$this->engagement->reference.')')
             ->action($this->actionLabel ?? 'Open the engagement', $this->url)
             ->line($this->emailOnly
                 ? 'For your security, the link opens a page that asks for a one-time code sent to this address. If you were not expecting this, you can ignore the message.'

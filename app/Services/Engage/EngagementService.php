@@ -281,6 +281,12 @@ class EngagementService
             return;
         }
 
+        // Everyone has already signed and the sealed copy is only waiting to be made (worker down, retry backoff): the
+        // agreement is done, so it must not be marked expired, which would outrank its completion for good.
+        if (SigningEnvelope::where('engagement_id', $engagement->id)->whereNotNull('all_signed_at')->exists()) {
+            return;
+        }
+
         DB::transaction(function () use ($engagement) {
             $engagement->forceFill(['expired_at' => now()])->save();
             SigningEnvelope::where('engagement_id', $engagement->id)->whereIn('status', ['draft', 'sent'])

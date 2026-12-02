@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Engage\AuditTrail;
 use App\Services\Engage\EngagementAccess;
 use App\Services\Engage\EngagementService;
+use App\Services\Engage\EngagementStateMachine;
 use App\Services\Engage\ParticipantAccess;
 use App\Support\Engage\Actor;
 use App\Support\Engage\JoinTarget;
@@ -89,6 +90,8 @@ class JoinController extends Controller
         $result = $this->access->verifyCode($participant, $engagement, $data['code'], $request);
 
         if ($result === 'ok') {
+            app(EngagementStateMachine::class)->sync($engagement, Actor::participant($participant, $request));
+
             return redirect($this->destination($request->session()->pull('join.to'), $engagement));
         }
 
@@ -125,6 +128,7 @@ class JoinController extends Controller
         }
         $participant->forceFill(['declined_at' => now(), 'decline_reason' => $data['reason'] ?? null])->save();
         app(AuditTrail::class)->record($engagement, 'participant.declined_invitation', Actor::participant($participant, $request), $participant, ['reason' => $data['reason'] ?? null]);
+        app(EngagementStateMachine::class)->sync($engagement, Actor::participant($participant, $request));
         app(EngagementService::class)->notifyOthers($engagement, $participant, 'invitation_declined', $participant->name.' declined the invitation', route('engagements.people', $engagement));
 
         return redirect()->route('join.show', $token)->with('status', 'You declined. The owner has been told.');

@@ -44,7 +44,7 @@ class BackupSqliteDatabase extends Command
             return self::FAILURE;
         }
 
-        $target = $directory.'/engage-'.now()->format('Y-m-d').'.sqlite';
+        $target = $directory.'/engage-'.now()->format('Y-m-d-His').'.sqlite';
 
         DB::connection('sqlite')->getPdo();
 

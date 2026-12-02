@@ -146,7 +146,8 @@ class EngagementController extends Controller
     public function discussion(Request $request, Engagement $engagement)
     {
         return $this->workspace($request, $engagement, 'discussion', 'engagements.discussion', [
-            'messages' => $engagement->messages()->orderBy('id')->limit(500)->get(),
+            // The newest 500, oldest first: a long thread must show its latest messages, not its first.
+            'messages' => $engagement->messages()->orderByDesc('id')->limit(500)->get()->reverse()->values(),
         ]);
     }
 
