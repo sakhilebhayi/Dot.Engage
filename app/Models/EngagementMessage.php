@@ -14,11 +14,17 @@ class EngagementMessage extends Model
         return ['mentions' => 'array', 'is_system' => 'boolean'];
     }
 
+    /**
+     * @return BelongsTo<Engagement, $this>
+     */
     public function engagement(): BelongsTo
     {
         return $this->belongsTo(Engagement::class)->withoutGlobalScope('team');
     }
 
+    /**
+     * @return BelongsTo<EngagementParticipant, $this>
+     */
     public function participant(): BelongsTo
     {
         return $this->belongsTo(EngagementParticipant::class);

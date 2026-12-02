@@ -32,15 +32,18 @@ class Contract extends Model
         'shared_at',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'expires_at' => 'datetime',
-            'locked_at' => 'datetime',
-            'shared_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'expires_at' => 'datetime',
+        'locked_at' => 'datetime',
+        'shared_at' => 'datetime',
+    ];
 
+    /**
+     * @return BelongsTo<Engagement, $this>
+     */
     public function engagement(): BelongsTo
     {
         return $this->belongsTo(Engagement::class)->withoutGlobalScope('team');
@@ -67,6 +70,9 @@ class Contract extends Model
         return $this->versions()->orderByDesc('version_number')->first();
     }
 
+    /**
+     * @return BelongsTo<Team, $this>
+     */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
@@ -80,16 +86,25 @@ class Contract extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /**
+     * @return HasMany<ContractSignature, $this>
+     */
     public function signatures(): HasMany
     {
         return $this->hasMany(ContractSignature::class);
     }
 
+    /**
+     * @return HasMany<ContractVersion, $this>
+     */
     public function versions(): HasMany
     {
         return $this->hasMany(ContractVersion::class);
     }
 
+    /**
+     * @return HasMany<ContractExternalSigner, $this>
+     */
     public function externalSigners(): HasMany
     {
         return $this->hasMany(ContractExternalSigner::class);

@@ -14,7 +14,9 @@ use Throwable;
  */
 final class PdfParser
 {
-    private const MAX_INFLATE = 268435456; // 256 MB
+    // Only cross-reference and object streams are decoded here (object tables, not page content). 32 MB holds well over a
+    // million objects, and it stays under PHP's default memory limit so a crafted stream is refused, not fatal.
+    private const MAX_INFLATE = 33554432; // 32 MB
 
     private const RESOLVE_LIMIT = 32;
 

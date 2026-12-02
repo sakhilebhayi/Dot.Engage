@@ -18,26 +18,41 @@ class Amendment extends Model
         return ['reviewed_at' => 'datetime'];
     }
 
+    /**
+     * @return BelongsTo<Engagement, $this>
+     */
     public function engagement(): BelongsTo
     {
         return $this->belongsTo(Engagement::class)->withoutGlobalScope('team');
     }
 
+    /**
+     * @return BelongsTo<Contract, $this>
+     */
     public function contract(): BelongsTo
     {
         return $this->belongsTo(Contract::class)->withoutGlobalScope('team');
     }
 
+    /**
+     * @return BelongsTo<EngagementParticipant, $this>
+     */
     public function participant(): BelongsTo
     {
         return $this->belongsTo(EngagementParticipant::class);
     }
 
+    /**
+     * @return BelongsTo<EngagementParticipant, $this>
+     */
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(EngagementParticipant::class, 'reviewed_by');
     }
 
+    /**
+     * @return BelongsTo<ContractVersion, $this>
+     */
     public function baseVersion(): BelongsTo
     {
         return $this->belongsTo(ContractVersion::class, 'base_version_id');

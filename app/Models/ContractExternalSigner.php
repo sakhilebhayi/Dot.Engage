@@ -20,25 +20,34 @@ class ContractExternalSigner extends Model
         'expires_at',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'viewed_at' => 'datetime',
-            'signed_at' => 'datetime',
-            'expires_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'viewed_at' => 'datetime',
+        'signed_at' => 'datetime',
+        'expires_at' => 'datetime',
+    ];
 
+    /**
+     * @return BelongsTo<Contract, $this>
+     */
     public function contract(): BelongsTo
     {
         return $this->belongsTo(Contract::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function invitedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'invited_by');
     }
 
+    /**
+     * @return HasOne<ContractSignature, $this>
+     */
     public function signature(): HasOne
     {
         return $this->hasOne(ContractSignature::class);

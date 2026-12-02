@@ -74,6 +74,8 @@ jobs:
           CONFIRM: ${{ github.event.inputs.confirm }}
           MIGRATE_INPUT: ${{ github.event.inputs.migrate }}
         run: |
+          # EA-7 (O-03): only ever from main.
+          [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "::error::Run this workflow from main (it was dispatched from $GITHUB_REF)."; exit 1; }
           case "$CONFIRM" in
             deploy|adopt) ;;
             *) echo '::error::Confirmation input must be exactly "deploy" or "adopt" -- aborting.'; exit 1 ;;
@@ -205,6 +207,7 @@ jobs:
               MODE="${{ needs.confirm.outputs.mode }}" \
               MIGRATE="${{ needs.confirm.outputs.migrate }}" \
               REPO_URL="$REPO_URL" \
+              DEPLOY_SHA="${{ github.sha }}" \
               'bash -s' <<'DEPLOY'
           set -euo pipefail
           cd "$DEPLOY_PATH"
@@ -278,11 +281,11 @@ jobs:
             git init -q
             git remote add origin "$REPO_URL"
             git fetch -q origin main
-            git reset -q origin/main
+            git reset -q "$DEPLOY_SHA"
             echo "== Tracked files that differ on the host (replaced by main; copies are in the rollback tar):"
             git status --short | grep -v '^??' || echo "   (none)"
             git checkout -q -- .
-            git checkout -q -B main origin/main
+            git checkout -q -B main "$DEPLOY_SHA"
           else
             echo "== Current release: $(git rev-parse --short HEAD)"
             if [ "$MODE" = "adopt" ]; then
@@ -299,9 +302,19 @@ jobs:
               git status --short | grep -v '^??' | head -40 || echo "   (none)"
             fi
             git fetch -q origin main
+            # EA-7 (O-03): the commit the CI gate tested and the runner built the frontend from, not whatever origin/main is now.
+            git cat-file -e "$DEPLOY_SHA^{commit}" || { echo "::error::the tested commit $DEPLOY_SHA was not fetched from origin."; exit 1; }
+            git merge-base --is-ancestor "$DEPLOY_SHA" origin/main || { echo "::error::$DEPLOY_SHA is not on origin/main."; exit 1; }
             $PHP artisan down --retry=30 || true
-            git reset --hard origin/main
-            git checkout -q -B main origin/main
+            # EA-7 (O-04): with writes stopped, a consistent copy of the SQLite database (the live file and its WAL are one
+            # unit; the tar above cannot promise that). A failure here stops the deploy before any code or migration changes.
+            if $PHP artisan list --raw 2>/dev/null | grep -q '^engage:backup-database'; then
+              $PHP artisan engage:backup-database --keep=14 || { echo "::error::the pre-deploy database snapshot failed; nothing was changed. The site is in maintenance mode: run 'php artisan up' after checking."; exit 1; }
+            else
+              echo "::warning::the host release has no engage:backup-database yet; no consistent snapshot this time."
+            fi
+            git reset --hard "$DEPLOY_SHA"
+            git checkout -q -B main "$DEPLOY_SHA"
           fi
           echo "== Code: $(git rev-parse --short HEAD)"
 
@@ -576,6 +589,10 @@ jobs:
             fi
             if [ "$CODE" = "200" ]; then echo "200 $SITE_URL$PAGE"; else echo "::error::$SITE_URL$PAGE answered ${CODE:-no response} (expected 200)"; FAILED=1; fi
           done
+          # EA-7 (O-07): /up proves only `select 1`. The scheduler and queue heartbeats are read too, but a stale answer is a
+          # warning, not a failure: the heartbeat is written by cron once a minute and may not have ticked since `artisan up`.
+          SCHED=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$SITE_URL/up/scheduler" || true)
+          if [ "$SCHED" = "200" ]; then echo "200 $SITE_URL/up/scheduler (scheduler and queue heartbeats are fresh)"; else echo "::warning::$SITE_URL/up/scheduler answered ${SCHED:-no response}: a heartbeat is stale (cron paused, or not ticked yet)."; fi
           # No page may point at a Vite dev server: that is what a stray public/hot
           # file does, and the site then renders with no styles at all.
           for PAGE in "/" "/login"; do
@@ -614,6 +631,14 @@ jobs:
             ""|"/"|*.*) echo "::warning::app-folder probe skipped: the app folder name is [$KEY], not a folder key under the docroot."; exit 0 ;;
           esac
           BAD=0
+          # EA-7 (O-06): first ask for a file that cannot exist. If that also answers 200 the host's bot protection is
+          # answering for everything, so the runner cannot tell a served file from a blocked one. Report that as
+          # inconclusive, not as an exposure (it turned the last three deploys red for nothing).
+          CONTROL=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$SITE_URL/$KEY/zz-probe-control-$RANDOM-$RANDOM.txt" || true)
+          if [ "$CONTROL" = "200" ]; then
+            echo "::warning::app-folder probe inconclusive: a path that cannot exist answered 200, so the runner is being answered by bot protection. Check from an ordinary client."
+            exit 0
+          fi
           for P in .env .env.bak-secrets artisan composer.json composer.lock database/database.sqlite storage/logs/laravel.log vendor/autoload.php phpunit.xml; do
             CODE=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$SITE_URL/$KEY/$P" || true)
             if [ "$CODE" = "200" ]; then echo "EXPOSED 200 /$KEY/$P"; BAD=1; else echo "${CODE:-000} /$KEY/$P"; fi

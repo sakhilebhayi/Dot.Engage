@@ -15,20 +15,26 @@ class MeetingAttendee extends Model
         'left_at', 'last_seen_at', 'mic_on', 'cam_on', 'sharing', 'quality', 'join_count',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'is_host' => 'boolean',
-            'mic_on' => 'boolean', 'cam_on' => 'boolean', 'sharing' => 'boolean',
-            'requested_at' => 'datetime', 'joined_at' => 'datetime', 'left_at' => 'datetime', 'last_seen_at' => 'datetime',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'is_host' => 'boolean',
+        'mic_on' => 'boolean', 'cam_on' => 'boolean', 'sharing' => 'boolean',
+        'requested_at' => 'datetime', 'joined_at' => 'datetime', 'left_at' => 'datetime', 'last_seen_at' => 'datetime',
+    ];
 
+    /**
+     * @return BelongsTo<Meeting, $this>
+     */
     public function meeting(): BelongsTo
     {
         return $this->belongsTo(Meeting::class);
     }
 
+    /**
+     * @return BelongsTo<EngagementParticipant, $this>
+     */
     public function participant(): BelongsTo
     {
         return $this->belongsTo(EngagementParticipant::class);

@@ -16,40 +16,55 @@ class SigningEnvelope extends Model
         'timestamp_authority', 'finalising_at', 'signed_body_sha256', 'finalise_attempts', 'finalise_error',
     ];
 
-    protected function casts(): array
-    {
-        return [
-            'sent_at' => 'datetime',
-            'expires_at' => 'datetime',
-            'all_signed_at' => 'datetime',
-            'finalised_at' => 'datetime',
-            'cancelled_at' => 'datetime',
-            'declined_at' => 'datetime',
-            'finalising_at' => 'datetime',
-            'stamped' => 'boolean',
-        ];
-    }
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'sent_at' => 'datetime',
+        'expires_at' => 'datetime',
+        'all_signed_at' => 'datetime',
+        'finalised_at' => 'datetime',
+        'cancelled_at' => 'datetime',
+        'declined_at' => 'datetime',
+        'finalising_at' => 'datetime',
+        'stamped' => 'boolean',
+    ];
 
+    /**
+     * @return BelongsTo<Engagement, $this>
+     */
     public function engagement(): BelongsTo
     {
         return $this->belongsTo(Engagement::class)->withoutGlobalScope('team');
     }
 
+    /**
+     * @return BelongsTo<Contract, $this>
+     */
     public function contract(): BelongsTo
     {
         return $this->belongsTo(Contract::class)->withoutGlobalScope('team');
     }
 
+    /**
+     * @return BelongsTo<ContractVersion, $this>
+     */
     public function version(): BelongsTo
     {
         return $this->belongsTo(ContractVersion::class, 'contract_version_id');
     }
 
+    /**
+     * @return HasMany<SigningSigner, $this>
+     */
     public function signers(): HasMany
     {
         return $this->hasMany(SigningSigner::class, 'envelope_id')->orderBy('sign_order')->orderBy('id');
     }
 
+    /**
+     * @return HasMany<SigningField, $this>
+     */
     public function fields(): HasMany
     {
         return $this->hasMany(SigningField::class, 'envelope_id');
