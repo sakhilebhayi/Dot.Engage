@@ -28,7 +28,7 @@ name: Deploy to Production
 #      back up.
 #   4. Installs the cron lines (2: schedule:run, queue:work) through the shared crontab block, with its
 #      lock and verified read-back. First run: the account total grows by 2.
-#   5. Smoke check from the runner, like a browser: / and /login answer 200,
+#   5. Smoke check from the runner, like a browser: / and /login answer 200 (or /login redirects to /sso/login),
 #      the built CSS answers 200, /up answers 200, and a harmless POST /up (a
 #      405) does not return a debug page.
 #
@@ -516,6 +516,18 @@ jobs:
           FAILED=0
           for PAGE in "/" "/login" "/up" "/how-signing-works" "/verify" "/dot-ui/fonts/roboto/roboto-latin-wght-normal.woff2" "/vendor/pdfjs/standard_fonts/LiberationSans-Regular.ttf"; do
             CODE=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$SITE_URL$PAGE" || true)
+            # Central sign-in (R-54): /login hands over to this app's own /sso/login instead of showing a form. That is a healthy
+            # answer, accepted only for that exact redirect, and the target must itself answer (a page or a redirect).
+            if [ "$PAGE" = "/login" ] && [ "$CODE" = "302" ]; then
+              TARGET=$(curl -s --max-time 30 -o /dev/null -w '%{redirect_url}' "$SITE_URL$PAGE" || true)
+              if [ "$TARGET" = "$SITE_URL/sso/login" ]; then
+                HOP=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$TARGET" || true)
+                case "$HOP" in
+                  200|302) echo "302 $SITE_URL$PAGE -> $TARGET ($HOP): central sign-in is on"; continue ;;
+                  *) echo "::error::$SITE_URL$PAGE redirects to central sign-in, but $TARGET answered ${HOP:-no response}"; FAILED=1; continue ;;
+                esac
+              fi
+            fi
             if [ "$CODE" = "200" ]; then echo "200 $SITE_URL$PAGE"; else echo "::error::$SITE_URL$PAGE answered ${CODE:-no response} (expected 200)"; FAILED=1; fi
           done
           # No page may point at a Vite dev server: that is what a stray public/hot
