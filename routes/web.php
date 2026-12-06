@@ -23,6 +23,7 @@ Route::get('/', function () {
 });
 
 Route::post('/auth/ecosystem', [EcosystemAuthController::class, 'handle'])
+    ->middleware('throttle:30,1')
     ->withoutMiddleware(['Illuminate\Foundation\Http\Middleware\PreventRequestForgery', 'Illuminate\Foundation\Http\Middleware\VerifyCsrfToken', 'Illuminate\Foundation\Http\Middleware\ValidateCsrfToken'])
     ->name('ecosystem.auth');
 
