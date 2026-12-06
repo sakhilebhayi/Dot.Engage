@@ -163,4 +163,13 @@ class EcosystemSsoPostTest extends TestCase
         $this->post('/auth/ecosystem', ['token' => $this->token($user)], ['Origin' => 'https://infodot.co.za'])->assertRedirect();
         $this->assertAuthenticatedAs($user);
     }
+
+    public function test_the_entry_point_is_rate_limited(): void
+    {
+        for ($i = 0; $i < 30; $i++) {
+            $this->post('/auth/ecosystem', ['token' => 'not-a-real-token'], $this->fromInfodot())->assertRedirect();
+        }
+
+        $this->post('/auth/ecosystem', ['token' => 'not-a-real-token'], $this->fromInfodot())->assertStatus(429);
+    }
 }
