@@ -67,6 +67,9 @@ Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),
     'verified',
+    // R-81: the person's companies follow InfoDot during the session (off unless DOTCONNECT_ENABLED), ahead of the
+    // company check, which then reads a workspace the person still has.
+    'follows',
     'entitled',
 ])->group(function () {
 

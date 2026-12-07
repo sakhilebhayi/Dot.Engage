@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Events\MessageSent;
 use App\Http\Middleware\EnsureCompanyHoldsPlatform;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Listeners\SendMessageNotification;
 use App\Models\Contract;
 use App\Models\ContractTemplate;
@@ -66,7 +67,9 @@ class AppServiceProvider extends AuthServiceProvider
         EssentialCron::listen();
 
         // R-50: a Livewire component on a signed-in page keeps asking the same entitlement question on its updates.
-        Livewire::addPersistentMiddleware([EnsureCompanyHoldsPlatform::class]);
+        // R-81: and, ahead of it, the follow of the person's companies (Livewire keeps the page's own order, where
+        // FollowBusinessContext is before the check). A page without the check carries neither.
+        Livewire::addPersistentMiddleware([FollowBusinessContext::class, EnsureCompanyHoldsPlatform::class]);
 
         // /up answered 200 whenever PHP booted, even with the database down. The framework dispatches DiagnosingHealth
         // before it renders the page: a failing query turns the answer into a 500 (the exception text is never shown).

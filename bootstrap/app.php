@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureCompanyHoldsPlatform;
 use App\Http\Middleware\EnsurePlatformOperator;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Http\Middleware\SecurityHeaders;
 use App\Services\Guardian\ErrorCounter;
 use Illuminate\Foundation\Application;
@@ -20,6 +21,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'operator' => EnsurePlatformOperator::class,
             'entitled' => EnsureCompanyHoldsPlatform::class,
+            // R-81: a signed-in person's companies follow InfoDot during the session (off unless DOTCONNECT_ENABLED).
+            // Always placed one ahead of `entitled`, in the same two uses (`follows`, `follows:workspace`), and never
+            // in the web group: invitation, verification and sign-in pages are in that group.
+            'follows' => FollowBusinessContext::class,
         ]);
 
         // Last in the global stack so it sees every response, including 404s and error pages.
