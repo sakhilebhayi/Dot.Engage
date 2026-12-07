@@ -39,7 +39,9 @@ class RouteAuthorisationSweepTest extends TestCase
         'broadcasting/auth',
     ];
 
-    private const GATES = ['Authenticate', 'EnsureCompanyHoldsPlatform', 'AuthenticateGuardian', 'RequireEnabled'];
+    // RequirePass (R-81): the Dot Connect routes under api/connect/v1 open only to a pass InfoDot signed, and answer 404
+    // while DOTCONNECT_ENABLED is off.
+    private const GATES = ['Authenticate', 'EnsureCompanyHoldsPlatform', 'AuthenticateGuardian', 'RequireEnabled', 'RequirePass'];
 
     /** @return list<RoutingRoute> */
     private function appRoutes(): array

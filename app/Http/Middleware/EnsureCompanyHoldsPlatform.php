@@ -125,8 +125,11 @@ class EnsureCompanyHoldsPlatform
         return response()->view('errors.not-entitled', ['words' => $words, 'platformsUrl' => $this->entitlement->platformsUrl(), 'others' => $others], 403);
     }
 
-    /** The business that owns the engagement or meeting in the URL, when the signed-in person belongs to it. */
-    private function owningTeam(Request $request, User $user): ?Team
+    /**
+     * The business that owns the engagement or meeting in the URL, when the signed-in person belongs to it. Public so
+     * FollowBusinessContext (R-81) asks the very same question on the routes outside parties also use.
+     */
+    public function owningTeam(Request $request, User $user): ?Team
     {
         $engagement = $request->route('engagement');
 
