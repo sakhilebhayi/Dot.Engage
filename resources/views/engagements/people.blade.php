@@ -31,7 +31,7 @@
                                     @unless($p->user_id)
                                         <form method="post" action="{{ route('engagements.resend', [$engagement, $p]) }}">@csrf<button class="btn btn-quiet btn-sm" type="submit"><span>{{ $p->accepted_at ? 'New link' : 'Resend' }}</span></button></form>
                                     @endunless
-                                    <form method="post" action="{{ route('engagements.revoke', [$engagement, $p]) }}" onsubmit="return confirm('Remove {{ addslashes($p->name) }}? They lose access at once.')">@csrf<button class="btn btn-wax btn-sm" type="submit"><span>Remove</span></button></form>
+                                    <form method="post" action="{{ route('engagements.revoke', [$engagement, $p]) }}" data-confirm="Remove {{ $p->name }}? They lose access at once.">@csrf<button class="btn btn-wax btn-sm" type="submit"><span>Remove</span></button></form>
                                 @endif
                             </div>
                         </li>
@@ -91,7 +91,7 @@
                 <div class="sheet-foot"><button type="button" class="btn btn-quiet" data-close-dialog><span>Cancel</span></button><button class="btn" type="submit"><span>Save</span></button></div>
             </form>
         </dialog>
-        <script>
+        <script nonce="{{ Vite::cspNonce() }}">
             document.querySelectorAll('[data-edit-participant]').forEach((b) => b.addEventListener('click', () => {
                 const d = b.dataset, caps = (d.caps || '').split(',');
                 document.getElementById('edit-form').action = d.action;
@@ -102,6 +102,6 @@
                 document.getElementById('edit-dialog').showModal();
             }));
         </script>
-        @if ($errors->has('email'))<script>document.addEventListener('DOMContentLoaded',()=>document.getElementById('invite-dialog')?.showModal())</script>@endif
+        @if ($errors->has('email'))<script nonce="{{ Vite::cspNonce() }}">document.addEventListener('DOMContentLoaded',()=>document.getElementById('invite-dialog')?.showModal())</script>@endif
     @endif
 </x-workspace>

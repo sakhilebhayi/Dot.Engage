@@ -139,3 +139,29 @@ window.engageLocalise = localise;
         }
     } catch (e) { /* storage blocked: the page simply opens at the sheet */ }
 })();
+
+// Form behaviours that used to be inline handlers (onchange, onsubmit). The script policy forbids inline handlers, so they live here.
+document.addEventListener('change', (event) => {
+    const field = event.target.closest('[data-submit-on-change]');
+    if (field && field.form) {
+        field.form.submit();
+    }
+});
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) {
+        return;
+    }
+    const question = form.getAttribute('data-confirm');
+    if (question && !window.confirm(question)) {
+        event.preventDefault();
+        return;
+    }
+    if (form.hasAttribute('data-action-from-select')) {
+        const select = form.querySelector('select');
+        if (select) {
+            form.action = select.value;
+        }
+    }
+});

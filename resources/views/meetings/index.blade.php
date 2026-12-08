@@ -5,7 +5,7 @@
     @if ($errors->has('meeting'))<div class="flash is-error" role="alert"><x-icon name="warn" /><div>{{ $errors->first('meeting') }}</div></div>@endif
 
     @if ($engagements->isNotEmpty())
-        <form class="docbar" style="margin-bottom:26px" method="post" id="start-form" action="" onsubmit="this.action = this.querySelector('select').value">
+        <form class="docbar" style="margin-bottom:26px" method="post" id="start-form" action="" data-action-from-select>
             @csrf
             <label for="eng" class="label">Start a meeting about</label>
             <select class="select" id="eng" style="width:auto;max-width:100%;min-width:0">@foreach ($engagements as $e)<option value="{{ route('meetings.store', $e) }}">{{ $e->title }} · {{ $e->reference }}</option>@endforeach</select>

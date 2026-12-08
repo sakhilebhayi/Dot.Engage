@@ -89,7 +89,7 @@
 
         <div class="lp-foot"><span>Dot.Engage</span><a href="{{ route('legal.signatures') }}">How signing works</a><a href="{{ route('verify.show') }}">Check a signed agreement</a><a href="{{ route('terms.show') }}">Terms</a><a href="{{ route('policy.show') }}">Privacy</a><a href="{{ route('cookies') }}">Cookies</a></div>
     </main>
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             var el = document.getElementById('seal-demo');
             if (!el || !('IntersectionObserver' in window)) { if (el) el.classList.add('is-in'); return; }

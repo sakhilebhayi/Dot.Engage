@@ -47,13 +47,13 @@
                 <h2 style="font-size:var(--t-md)">{{ $current->title }}</h2>
                 @if ($docs->count() > 1)
                     <form method="get" class="versions"><label class="sr-only" for="docsel">Document</label>
-                        <select class="select" id="docsel" name="doc" onchange="this.form.submit()">@foreach ($docs as $d)<option value="{{ $d->id }}" @selected($d->id === $current->id)>{{ $d->title }}</option>@endforeach</select></form>
+                        <select class="select" id="docsel" name="doc" data-submit-on-change>@foreach ($docs as $d)<option value="{{ $d->id }}" @selected($d->id === $current->id)>{{ $d->title }}</option>@endforeach</select></form>
                 @endif
                 @php($versions = $current->versions()->orderBy('version_number')->get())
                 <form method="get" class="versions">
                     <input type="hidden" name="doc" value="{{ $current->id }}">
                     <label for="vsel">Version</label>
-                    <select class="select" id="vsel" name="v" onchange="this.form.submit()">
+                    <select class="select" id="vsel" name="v" data-submit-on-change>
                         @foreach ($versions->reverse() as $v)<option value="{{ $v->id }}" @selected((int) request('v', $versions->last()->id) === $v->id)>v{{ $v->version_number }}{{ $v->kind === 'signed' ? ' signed' : '' }}{{ $loop->first ? ' (working)' : '' }}</option>@endforeach
                     </select>
                 </form>

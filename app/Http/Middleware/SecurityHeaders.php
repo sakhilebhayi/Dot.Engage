@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -14,10 +15,10 @@ use Symfony\Component\HttpFoundation\Response;
  * HSTS is max-age only, with no includeSubDomains and no preload: this domain has many sibling subdomains that are not all ready for it.
  * SECURITY_HSTS_SECONDS in .env changes the age, and 0 turns the header off (see config/security.php).
  *
- * The Content-Security-Policy is REPORT-ONLY (Content-Security-Policy-Report-Only): the browser reports what the policy would have blocked to
- * /csp-report (App\Http\Controllers\CspReportController) and blocks nothing. It is written to be compatible with Livewire and Jetstream, which
- * need inline scripts and 'unsafe-eval' (Alpine evaluates its expressions with the Function constructor). The listed outside origins are the ones
- * the Blade layouts actually load; add one only after a layout starts using it. Enforcing the policy is a later step, taken from the reports.
+ * The Content-Security-Policy is ENFORCED (SECURITY_CSP_REPORT_ONLY=true makes it report-only again without a code deploy). Scripts run
+ * only from this site's files or with the request's nonce; inline event handlers are refused. Violations are reported to /csp-report
+ * (App\Http\Controllers\CspReportController). The listed outside origins are the ones the Blade layouts actually load; add one only
+ * after a layout starts using it.
  */
 class SecurityHeaders
 {
@@ -28,6 +29,10 @@ class SecurityHeaders
 
     public function handle(Request $request, Closure $next): Response
     {
+        // One nonce per request, made before the view renders: @vite tags and Livewire's own script tags pick it up, and the few
+        // hand-written inline scripts carry it. Anything injected without it does not run.
+        $nonce = Vite::useCspNonce();
+
         $response = $next($request);
 
         $headers = [
@@ -36,7 +41,7 @@ class SecurityHeaders
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
             'Permissions-Policy' => self::PERMISSIONS_POLICY,
             // Enforced. SECURITY_CSP_REPORT_ONLY=true switches it back to report-only without a deploy of code.
-            (config('security.csp_report_only', false) ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy') => $this->policy(),
+            (config('security.csp_report_only', false) ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy') => $this->policy($nonce),
         ];
 
         $hstsSeconds = (int) config('security.hsts_seconds', 0);
@@ -55,13 +60,16 @@ class SecurityHeaders
     }
 
     /**
-     * Everything is served from this site: scripts, styles, fonts and the PDF worker. 'unsafe-inline' and 'unsafe-eval' stay on
-     * script-src because Livewire and Alpine need them. The one outside origin is ui-avatars.com, Jetstream's default profile photo.
+     * Everything is served from this site: scripts, styles, fonts and the PDF worker. Scripts run only from this site's own files or
+     * with this request's nonce, and inline event handlers (onclick and the like) are refused outright. 'unsafe-eval' stays because
+     * Livewire 3 bundles Alpine, which evaluates its expressions with the Function constructor; removing it means changing the
+     * front-end stack. The one outside origin is ui-avatars.com, Jetstream's default profile photo.
      */
-    private function policy(): string
+    private function policy(string $nonce): string
     {
         return "default-src 'self'; "
-            ."script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+            ."script-src 'self' 'nonce-{$nonce}' 'unsafe-eval'; "
+            ."script-src-attr 'none'; "
             ."style-src 'self' 'unsafe-inline'; "
             ."font-src 'self'; "
             ."img-src 'self' data: blob: https://ui-avatars.com; "
