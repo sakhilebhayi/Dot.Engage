@@ -33,6 +33,6 @@
                 <div class="sheet-foot"><button type="button" class="btn btn-quiet" data-close-dialog><span>Cancel</span></button><button class="btn" type="submit"><span>Schedule</span></button></div>
             </form>
         </dialog>
-        @push('scripts')<script>document.getElementById('tz-offset').value = new Date().getTimezoneOffset();</script>@endpush
+        @push('scripts')<script nonce="{{ Vite::cspNonce() }}">document.getElementById('tz-offset').value = new Date().getTimezoneOffset();</script>@endpush
     @endif
 </x-workspace>

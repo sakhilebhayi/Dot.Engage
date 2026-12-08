@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -74,7 +75,9 @@ class SecurityHeadersTest extends TestCase
 
         preg_match('/script-src ([^;]+);/', $policy, $script);
         $this->assertStringNotContainsString('http', $script[1], 'no outside script origin');
-        $this->assertStringContainsString("'unsafe-inline'", $script[1], 'Livewire and Jetstream render inline scripts');
+        $this->assertStringNotContainsString("'unsafe-inline'", $script[1], 'inline scripts run only with the nonce');
+        $this->assertMatchesRegularExpression("/'nonce-[A-Za-z0-9+\/=_-]{16,}'/", $script[1]);
+        $this->assertStringContainsString("script-src-attr 'none'", $policy, 'no inline event handlers');
         $this->assertStringContainsString("'unsafe-eval'", $script[1], 'Alpine evaluates its expressions with the Function constructor');
 
         $this->assertDoesNotMatchRegularExpression('/style-src [^;]*https:/', $policy, 'no Google Fonts stylesheet');
@@ -138,5 +141,52 @@ class SecurityHeadersTest extends TestCase
         }
 
         $this->postJson('/csp-report', ['csp-report' => ['effective-directive' => 'img-src', 'blocked-uri' => 'inline']])->assertStatus(429);
+    }
+
+    public function test_every_inline_script_on_a_page_carries_this_request_nonce(): void
+    {
+        $response = $this->get('/');
+        preg_match("/'nonce-([^']+)'/", (string) $response->headers->get('Content-Security-Policy'), $m);
+        $this->assertNotEmpty($m[1] ?? null);
+
+        preg_match_all('/<script\b[^>]*>/', $response->getContent(), $tags);
+        $this->assertNotEmpty($tags[0]);
+        foreach ($tags[0] as $tag) {
+            // A script file from this site is allowed by 'self'; an inline script runs only with the nonce.
+            if (str_contains($tag, 'application/ld+json') || str_contains($tag, ' src=')) {
+                continue;
+            }
+            $this->assertStringContainsString('nonce="'.$m[1].'"', $tag, $tag);
+        }
+    }
+
+    public function test_a_new_nonce_is_made_for_each_request(): void
+    {
+        $read = function (): string {
+            preg_match("/'nonce-([^']+)'/", (string) $this->get('/')->headers->get('Content-Security-Policy'), $m);
+
+            return (string) ($m[1] ?? '');
+        };
+
+        $this->assertNotSame($read(), $read());
+    }
+
+    public function test_no_view_has_an_inline_event_handler_or_an_inline_script_without_the_nonce(): void
+    {
+        $files = File::allFiles(resource_path('views'));
+
+        foreach ($files as $file) {
+            // A published package view this app does not render (responsive image placeholders are not used).
+            if (str_contains($file->getPathname(), 'vendor/media-library')) {
+                continue;
+            }
+            $source = $file->getContents();
+            $this->assertDoesNotMatchRegularExpression('/\son[a-z]+="/', $source, $file->getRelativePathname().' has an inline handler');
+
+            preg_match_all('/<script\b(?![^>]*\bsrc=)(?![^>]*application\/ld\+json)[^>]*>/', $source, $inline);
+            foreach ($inline[0] as $tag) {
+                $this->assertStringContainsString('Vite::cspNonce()', $tag, $file->getRelativePathname().': '.$tag);
+            }
+        }
     }
 }

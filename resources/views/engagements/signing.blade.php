@@ -75,7 +75,7 @@
             The signatures are being drawn onto the agreement and the evidence record is being sealed. This takes a moment and retries by itself if it is interrupted.
             @if ($envelope->finalise_error)<br><span class="muted">Last attempt failed: {{ $envelope->finalise_error }} It will be tried again.</span>@endif
         </div>
-        <script>setTimeout(() => location.reload(), 8000)</script>
+        <script nonce="{{ Vite::cspNonce() }}">setTimeout(() => location.reload(), 8000)</script>
 
     @elseif ($status === 'sent')
         @if ($mine && $mine->isOutstanding() && $can('sign'))
@@ -114,7 +114,7 @@
                 <div class="sheet-foot"><button type="button" class="btn btn-quiet" data-close-dialog><span>Cancel</span></button><button class="btn" type="submit"><span>Reassign</span></button></div></form></dialog>
         @endif
         @push('scripts')
-        <script type="module">
+        <script type="module" nonce="{{ Vite::cspNonce() }}">
             const csrf = document.querySelector('meta[name=csrf-token]').content;
             const post = async (url, body = {}) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf }, credentials: 'same-origin', body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.message || 'That did not work.'); return j; };
             document.querySelectorAll('[data-remind]').forEach((b) => b.addEventListener('click', async () => { b.setAttribute('data-busy', 'true'); try { const j = await post(b.dataset.remind); b.querySelector('span').textContent = 'Reminded'; } catch (e) { alert(e.message); } finally { b.removeAttribute('data-busy'); } }));

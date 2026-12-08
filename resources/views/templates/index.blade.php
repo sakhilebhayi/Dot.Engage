@@ -7,7 +7,7 @@
                     <div><span class="row-title">{{ $t->title }}</span><div class="row-sub">{{ $t->expires_in_days ? 'Signing window '.$t->expires_in_days.' days' : 'No signing window' }} · saved {{ $t->created_at->format('j M Y') }}</div></div>
                     <div class="page-actions">
                         @can('create', App\Models\Contract::class)<a class="btn btn-sm" href="{{ route('engagements.create', ['template' => $t->id]) }}"><span>Start an engagement</span></a>@endcan
-                        @can('delete', $t)<form method="post" action="{{ route('contracts.templates.destroy', $t) }}" onsubmit="return confirm('Delete this template?')">@csrf @method('DELETE')<button class="btn btn-wax btn-sm" type="submit"><span>Delete</span></button></form>@endcan
+                        @can('delete', $t)<form method="post" action="{{ route('contracts.templates.destroy', $t) }}" data-confirm="Delete this template?">@csrf @method('DELETE')<button class="btn btn-wax btn-sm" type="submit"><span>Delete</span></button></form>@endcan
                     </div>
                 </li>
             @endforeach
