@@ -22,5 +22,7 @@ return [
     'essential' => [
         'engage:housekeeping',
         'engage:finalise-pending',
+        // Digital office, O5: tells each company's InfoDot office what waits for its people (it notifies them there).
+        'engage:report-activity',
     ],
 ];
