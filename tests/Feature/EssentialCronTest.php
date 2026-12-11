@@ -55,7 +55,7 @@ class EssentialCronTest extends TestCase
         EssentialCron::apply($schedule);
 
         $find = fn (string $name) => collect($schedule->events())->first(fn ($e) => str_contains((string) $e->command, $name));
-        foreach (['engage:housekeeping', 'engage:finalise-pending'] as $job) {
+        foreach (['engage:housekeeping', 'engage:finalise-pending', 'engage:report-activity'] as $job) {
             $event = $find($job);
             $this->assertNotNull($event, $job.' is not scheduled');
             $this->assertTrue($event->filtersPass($this->app), $job.' must keep running under essential-only.');

@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\BackupSqliteDatabase;
+use App\Console\Commands\ReportActivityToInfoDot;
 use App\Console\Commands\ScanDependencyAdvisories;
 use App\Http\Controllers\SchedulerProbeController;
 use App\Jobs\QueueHeartbeat;
@@ -35,6 +36,9 @@ Schedule::command('engage:retention')->dailyAt('03:40')->withoutOverlapping()->r
 Schedule::command('engage:verify-audit')->dailyAt('03:20')->withoutOverlapping()->runInBackground()->appendOutputTo(storage_path('logs/engage-audit.log'));
 
 // Generate monthly team activity reports on the 1st of each month at 06:00.
+// Digital office, O5: what waits for the company's people in Dot.Engage, sent to its InfoDot office every hour.
+Schedule::command(ReportActivityToInfoDot::class)->hourlyAt(13)->withoutOverlapping()->onOneServer();
+
 Schedule::command('dotengage:team-activity-report')
     ->monthlyOn(1, '06:00')
     ->withoutOverlapping()
