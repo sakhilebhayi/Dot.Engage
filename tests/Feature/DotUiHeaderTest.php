@@ -115,6 +115,8 @@ class DotUiHeaderTest extends TestCase
 
         $filter = (string) $this->blade('<x-dot.filter-search label="Search conversations" placeholder="Search conversations" />');
         $this->assertMatchesRegularExpression('/<input[^>]*class="dsr-filter"/', $filter);
+        // A global focus ring must not square the pill's ends or replace its shadow.
+        $this->assertStringContainsString(':focus-visible:where(:not(.dsr-filter))', (string) file_get_contents(base_path('resources/css/engage/base.css')));
     }
 
     public function test_the_header_search_keeps_its_form_route_and_parameter(): void
