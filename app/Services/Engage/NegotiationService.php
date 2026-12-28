@@ -9,6 +9,7 @@ use App\Models\Engagement;
 use App\Models\EngagementApproval;
 use App\Models\EngagementParticipant;
 use App\Support\Engage\Actor;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -30,7 +31,7 @@ class NegotiationService
         $participant = $who->participantRecord();
         $version = $contract->currentVersionRecord();
 
-        $comment = EngagementLock::run($engagement, function () use ($contract, $engagement, $who, $participant, $version, $body, $anchor) {
+        $comment = DB::transaction(function () use ($contract, $engagement, $who, $participant, $version, $body, $anchor) {
             $comment = DocumentComment::create([
                 'engagement_id' => $engagement->id,
                 'contract_id' => $contract->id,
@@ -170,7 +171,7 @@ class NegotiationService
         $engagement = Engagement::withoutGlobalScopes()->findOrFail($amendment->engagement_id);
         $participant = $who->participantRecord();
 
-        return EngagementLock::run($engagement, function () use ($amendment, $who, $decision, $note, $engagement, $participant) {
+        return DB::transaction(function () use ($amendment, $who, $decision, $note, $engagement, $participant) {
             $locked = Amendment::whereKey($amendment->id)->lockForUpdate()->first();
             if ($locked->status !== 'proposed') {
                 throw new InvalidArgumentException('That change was already '.$locked->status.'.');
@@ -227,7 +228,7 @@ class NegotiationService
         }
 
         $created = 0;
-        EngagementLock::run($engagement, function () use ($engagement, $version, $approvers, &$created, $who) {
+        DB::transaction(function () use ($engagement, $version, $approvers, &$created, $who) {
             foreach ($approvers as $approver) {
                 $row = EngagementApproval::firstOrCreate(
                     ['contract_version_id' => $version->id, 'participant_id' => $approver->id],
@@ -261,7 +262,7 @@ class NegotiationService
         $engagement = Engagement::withoutGlobalScopes()->findOrFail($approval->engagement_id);
         $contract = Contract::withoutGlobalScopes()->findOrFail($approval->version->contract_id);
 
-        EngagementLock::run($engagement, function () use ($approval, $decision, $note, $engagement, $contract, $who) {
+        DB::transaction(function () use ($approval, $decision, $note, $engagement, $contract, $who) {
             $row = EngagementApproval::whereKey($approval->id)->lockForUpdate()->first();
             if ($row->status !== 'pending') {
                 throw new InvalidArgumentException('You already decided on this version.');

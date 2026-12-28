@@ -7,6 +7,7 @@ use App\Models\ContractVersion;
 use App\Models\Engagement;
 use App\Support\Engage\Actor;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -33,7 +34,7 @@ class DocumentService
         $facts = $this->inspect($bytes, $file->getClientOriginalName(), $file->getMimeType());
         $path = $this->store($bytes, $facts['extension']);
 
-        $contract = EngagementLock::run($engagement, function () use ($engagement, $title, $description, $path, $facts, $userId, $bytes, $actor, $share) {
+        $contract = DB::transaction(function () use ($engagement, $title, $description, $path, $facts, $userId, $bytes, $actor, $share) {
             $contract = Contract::withoutGlobalScopes()->create([
                 'team_id' => $engagement->team_id,
                 'engagement_id' => $engagement->id,
@@ -110,7 +111,7 @@ class DocumentService
         $facts = $this->inspect($bytes, $file instanceof UploadedFile ? $file->getClientOriginalName() : 'revision.pdf', $file instanceof UploadedFile ? $file->getMimeType() : 'application/pdf');
         $path = $this->store($bytes, $facts['extension']);
 
-        $version = EngagementLock::run($engagement, function () use ($contract, $engagement, $reason, $actor, $userId, $bytes, $facts, $path, $kind) {
+        $version = DB::transaction(function () use ($contract, $engagement, $reason, $actor, $userId, $bytes, $facts, $path, $kind) {
             $locked = Contract::withoutGlobalScopes()->whereKey($contract->id)->lockForUpdate()->first();
             $this->assertEditable($locked, $engagement);
 

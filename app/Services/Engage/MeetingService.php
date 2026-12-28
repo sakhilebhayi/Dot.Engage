@@ -11,6 +11,7 @@ use App\Notifications\EngagementNotice;
 use App\Support\Engage\Actor;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -119,7 +120,7 @@ class MeetingService
         $participant = $who->participantRecord();
         $isHost = $who->can('host_meeting');
 
-        return EngagementLock::run($meeting->engagement_id, function () use ($meeting, $who, $clientId, $participant, $isHost) {
+        return DB::transaction(function () use ($meeting, $who, $clientId, $participant, $isHost) {
             $locked = Meeting::whereKey($meeting->id)->lockForUpdate()->first();
             $attendee = MeetingAttendee::where('meeting_id', $locked->id)->where(fn ($q) => $participant ? $q->where('participant_id', $participant->id) : $q->where('user_id', $who->user?->id))->first();
 
@@ -153,7 +154,7 @@ class MeetingService
     {
         $engagement = $meeting->engagement()->withoutGlobalScopes()->first();
 
-        return EngagementLock::run($engagement, function () use ($meeting, $attendee, $who, $engagement) {
+        return DB::transaction(function () use ($meeting, $attendee, $who, $engagement) {
             $locked = Meeting::whereKey($meeting->id)->lockForUpdate()->first();
             $row = MeetingAttendee::whereKey($attendee->id)->lockForUpdate()->first();
 
@@ -201,7 +202,7 @@ class MeetingService
             return;
         }
         $engagement = $meeting->engagement()->withoutGlobalScopes()->first();
-        EngagementLock::run($engagement, function () use ($meeting, $reason) {
+        DB::transaction(function () use ($meeting, $reason) {
             $meeting->forceFill(['status' => 'ended', 'ended_at' => now(), 'ended_reason' => $reason])->save();
             MeetingAttendee::where('meeting_id', $meeting->id)->whereIn('state', ['joined', 'admitted', 'waiting'])->update(['state' => 'left', 'left_at' => now(), 'mic_on' => false, 'cam_on' => false, 'sharing' => false]);
             MeetingSignal::where('meeting_id', $meeting->id)->delete();

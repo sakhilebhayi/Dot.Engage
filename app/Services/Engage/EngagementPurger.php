@@ -51,7 +51,7 @@ class EngagementPurger
         ];
         $chain = $this->audit->verify($engagement);
 
-        EngagementLock::run($engagement, function () use ($engagement, $reason, $actor, $contractIds, $chain) {
+        DB::transaction(function () use ($engagement, $reason, $actor, $contractIds, $chain) {
             DB::table('engagement_purges')->insert([
                 'engagement_id' => $engagement->id, 'reference' => $engagement->reference, 'team_id' => $engagement->team_id,
                 'reason' => mb_substr($reason, 0, 64), 'chain_head' => $this->audit->head($engagement), 'chain_length' => $chain['count'],

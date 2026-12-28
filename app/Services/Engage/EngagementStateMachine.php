@@ -119,20 +119,18 @@ class EngagementStateMachine
     /** Re-evaluate and, when the state moved, store it and write the audit event. */
     public function sync(Engagement $engagement, ?Actor $actor = null): EngagementState
     {
-        return EngagementLock::run($engagement, function () use ($engagement, $actor): EngagementState {
-            $engagement->refresh();
-            $next = $this->evaluate($engagement);
+        $engagement->refresh();
+        $next = $this->evaluate($engagement);
 
-            if ($engagement->state !== $next) {
-                $from = $engagement->state;
-                $engagement->forceFill(['state' => $next, 'state_changed_at' => now()])->save();
-                $this->audit->record($engagement, 'engagement.state_changed', $actor ?? Actor::system(), $engagement, [
-                    'from' => $from->value,
-                    'to' => $next->value,
-                ]);
-            }
+        if ($engagement->state !== $next) {
+            $from = $engagement->state;
+            $engagement->forceFill(['state' => $next, 'state_changed_at' => now()])->save();
+            $this->audit->record($engagement, 'engagement.state_changed', $actor ?? Actor::system(), $engagement, [
+                'from' => $from->value,
+                'to' => $next->value,
+            ]);
+        }
 
-            return $next;
-        });
+        return $next;
     }
 }
