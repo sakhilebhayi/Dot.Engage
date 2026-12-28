@@ -136,9 +136,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           refused() { if docker exec mariadb mariadb -h127.0.0.1 -uroot engage -e "$1"; then echo "::error::the history was changed: $1"; exit 1; fi; }
-          refused "update engagement_audit_events set event = 'x' order by id limit 1"
+          # The newest line: the made-up data marks the first agreements as removed, and the history of those may go.
+          refused "update engagement_audit_events set event = 'x' order by id desc limit 1"
           refused "delete from engagement_audit_events order by id desc limit 1"
-          refused "replace into engagement_audit_events select * from engagement_audit_events order by id limit 1"
+          refused "replace into engagement_audit_events select * from engagement_audit_events order by id desc limit 1"
       - name: The set-up can be undone and made again
         if: ${{ !cancelled() }}
         env:
@@ -175,4 +176,4 @@ jobs:
           echo "RESTORED: $(wc -l < after.txt) tables the same, $(cat keys-after.txt) references"
           php artisan migrate:status --pending
           php artisan tinker --execute 'echo "The application reads ", App\Models\User::count(), " people", PHP_EOL;'
-          if sql engage -e "delete from engagement_audit_events limit 1"; then echo "::error::the restored history can be changed"; exit 1; fi
+          if sql engage -e "delete from engagement_audit_events order by id desc limit 1"; then echo "::error::the restored history can be changed"; exit 1; fi
