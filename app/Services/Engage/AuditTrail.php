@@ -6,7 +6,6 @@ use App\Models\Engagement;
 use App\Models\EngagementAuditEvent;
 use App\Support\Engage\Actor;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Append-only, hash-chained history of everything that matters in an engagement.
@@ -26,7 +25,7 @@ class AuditTrail
     {
         $engagementId = $engagement instanceof Engagement ? $engagement->id : $engagement;
 
-        return DB::transaction(function () use ($engagementId, $event, $actor, $subject, $data) {
+        return EngagementLock::run($engagementId, function () use ($engagementId, $event, $actor, $subject, $data) {
             $prev = EngagementAuditEvent::query()
                 ->where('engagement_id', $engagementId)
                 ->orderByDesc('id')

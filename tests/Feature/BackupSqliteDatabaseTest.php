@@ -60,6 +60,16 @@ class BackupSqliteDatabaseTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_no_copy_is_never_a_success(): void
+    {
+        config()->set('database.default', 'sqlite');
+        config()->set('database.connections.sqlite.database', '/nonexistent-folder/engage.sqlite');
+        $this->artisan('engage:backup-database')->expectsOutputToContain('NO copy')->assertFailed();
+
+        config()->set('database.default', 'pgsql');
+        $this->artisan('engage:backup-database')->assertFailed();
+    }
+
     public function test_it_is_scheduled_nightly(): void
     {
         // routes/console.php is only read once a console command has run.
