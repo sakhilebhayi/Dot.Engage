@@ -1,6 +1,17 @@
-_Last updated: 7 November 2026_
+_Last updated: 29 December 2026_
 
-These Terms & Conditions ("Terms") govern your use of Dot.Engage and any connected Dot Ecosystem platform you sign in to through it. Dot.Engage is operated by **BluePin Inc** ("BluePin", "we", "us", "our"). By using Dot.Engage, whether as a member of a business or as someone invited to an engagement, you agree to these Terms.
+These Terms & Conditions ("Terms") govern your use of Dot.Engage and any connected Dot Ecosystem platform you sign in to through it. Dot.Engage is operated by **BluePin Media, trading as BluPin Inc** ("BluPin", "we", "us", "our"). By using Dot.Engage, whether as a member of a business or as someone invited to an engagement, you agree to these Terms.
+
+## Please read this first: general guidance, not advice
+
+**Dot.Engage is a tool to help with your work. Any guidance, templates, examples, calculations and suggestions in it are general information. They are not financial, investment, tax, legal, accounting or other professional advice, and they are not business advice written for your situation.**
+
+- **The guidance has not been tested in real businesses.** Unless a page says otherwise, we have not tried this content out in real businesses, and we do not promise that it suits you or that it will bring a particular result.
+- **Check before you rely on it.** Contract templates and clauses are starting points. Have a lawyer read an important agreement before you sign it.
+- **Ask a professional.** Rules and facts change, and we can make mistakes. Check the official source, and speak to a registered professional who knows your situation before a decision that matters.
+- **You decide.** You are responsible for your decisions and for what happens in your business.
+
+As far as the law allows, we are not liable for loss or damage that comes from relying on this content. Nothing in these terms takes away a right that the law says cannot be taken away, including your rights under the Consumer Protection Act, and nothing here excludes liability for our own gross negligence.
 
 ## 1. Accounts and invitations
 
@@ -33,7 +44,7 @@ We aim to keep Dot.Engage available and reliable, but we do not guarantee uninte
 
 ## 6. Disclaimers and limitation of liability
 
-Dot.Engage is provided "as is". We provide the tools for sharing, negotiating, approving and signing; we are not a party to any agreement made with them and we do not give legal advice. To the fullest extent permitted by law, BluePin is not liable for indirect, incidental or consequential loss arising from an agreement negotiated or signed using Dot.Engage.
+Dot.Engage is provided "as is". We provide the tools for sharing, negotiating, approving and signing; we are not a party to any agreement made with them and we do not give legal advice. To the fullest extent permitted by law, BluPin is not liable for indirect, incidental or consequential loss arising from an agreement negotiated or signed using Dot.Engage.
 
 ## 7. Retention
 
