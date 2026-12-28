@@ -15,10 +15,12 @@ use App\Models\User;
 use App\Notifications\EngagementNotice;
 use App\Support\Engage\Actor;
 use App\Support\Engage\JoinTarget;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
+use Throwable;
 
 class EngagementService
 {
@@ -30,7 +32,7 @@ class EngagementService
 
     public function create(Team $team, User $owner, string $title, EngagementKind $kind, ?string $description, string $counterpartyName, ?\DateTimeInterface $expiresAt = null, ?Actor $actor = null): Engagement
     {
-        return DB::transaction(function () use ($team, $owner, $title, $kind, $description, $counterpartyName, $expiresAt, $actor) {
+        $create = fn (): Engagement => DB::transaction(function () use ($team, $owner, $title, $kind, $description, $counterpartyName, $expiresAt, $actor) {
             $engagement = Engagement::create([
                 'team_id' => $team->id,
                 'reference' => Engagement::nextReference(),
@@ -63,7 +65,10 @@ class EngagementService
             ]);
 
             return $engagement;
-        });
+        }, 5);
+
+        // Two businesses can start an agreement at the same moment and be given the same number: the second one asks again.
+        return retry(10, $create, fn (): int => random_int(5, 40), fn (Throwable $e): bool => $e instanceof UniqueConstraintViolationException);
     }
 
     /**
@@ -249,7 +254,7 @@ class EngagementService
 
     public function cancel(Engagement $engagement, string $reason, Actor $actor): void
     {
-        DB::transaction(function () use ($engagement, $reason, $actor) {
+        EngagementLock::run($engagement, function () use ($engagement, $reason, $actor) {
             $engagement->forceFill(['cancelled_at' => now(), 'cancel_reason' => mb_substr($reason, 0, 500)])->save();
             SigningEnvelope::where('engagement_id', $engagement->id)->whereIn('status', ['draft', 'sent'])
                 ->update(['status' => 'cancelled', 'cancelled_at' => now(), 'cancel_reason' => 'Engagement cancelled']);
@@ -263,7 +268,7 @@ class EngagementService
     /** Close the engagement as "no agreement" because a party declined. */
     public function decline(Engagement $engagement, EngagementParticipant $by, string $reason, Actor $actor): void
     {
-        DB::transaction(function () use ($engagement, $by, $reason, $actor) {
+        EngagementLock::run($engagement, function () use ($engagement, $by, $reason, $actor) {
             $engagement->forceFill(['declined_at' => now(), 'decline_reason' => mb_substr($reason, 0, 500)])->save();
             SigningEnvelope::where('engagement_id', $engagement->id)->whereIn('status', ['draft', 'sent'])
                 ->update(['status' => 'declined', 'declined_at' => now()]);
@@ -287,7 +292,7 @@ class EngagementService
             return;
         }
 
-        DB::transaction(function () use ($engagement) {
+        EngagementLock::run($engagement, function () use ($engagement) {
             $engagement->forceFill(['expired_at' => now()])->save();
             SigningEnvelope::where('engagement_id', $engagement->id)->whereIn('status', ['draft', 'sent'])
                 ->update(['status' => 'expired']);

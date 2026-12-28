@@ -139,7 +139,7 @@ class EnvelopeFinaliser
         $disk->put($base.'-certificate.pdf', $certificate);
         $disk->put($base.'-evidence.json', $json);
 
-        DB::transaction(function () use ($envelope, $engagement, $contract, $base, $final, $finalSha, $bodySha, $certSha, $json, $evidenceSha, $sealed, $stampToken, $stamped) {
+        EngagementLock::run($engagement, function () use ($envelope, $engagement, $contract, $base, $final, $finalSha, $bodySha, $certSha, $json, $evidenceSha, $sealed, $stampToken, $stamped) {
             $number = ((int) ContractVersion::where('contract_id', $contract->id)->max('version_number')) + 1;
             $signedVersion = ContractVersion::create([
                 'contract_id' => $contract->id, 'created_by' => $contract->created_by, 'version_number' => $number, 'kind' => 'signed',

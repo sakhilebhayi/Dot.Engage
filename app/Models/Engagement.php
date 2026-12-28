@@ -170,7 +170,8 @@ class Engagement extends Model
     {
         $year = now()->format('Y');
         $prefix = 'ENG-'.$year.'-';
-        $last = static::withoutGlobalScopes()->withTrashed()->where('reference', 'like', $prefix.'%')->orderByDesc('id')->value('reference');
+        $last = static::withoutGlobalScopes()->withTrashed()->where('reference', 'like', $prefix.'%')
+            ->orderByRaw('length(reference) desc')->orderByDesc('reference')->value('reference'); // the highest number, whoever was saved last
         $n = $last ? ((int) substr($last, strlen($prefix))) + 1 : 1;
 
         return $prefix.str_pad((string) $n, 5, '0', STR_PAD_LEFT);
