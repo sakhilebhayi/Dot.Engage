@@ -2,7 +2,7 @@
 
 /*
  * For the MariaDB rehearsal: puts made-up rows in every empty table of a SQLite database, so that copying is tried on every table and column.
- * Usage: php tests/Fixtures/fill-empty-tables.php <database.sqlite>. Never for a real database.
+ * Usage: php tests/fixtures/fill-empty-tables.php <database.sqlite>. Never for a real database.
  */
 
 // SQLite forgets that a column takes certain words only, or very few letters.

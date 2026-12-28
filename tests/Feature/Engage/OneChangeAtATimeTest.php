@@ -14,7 +14,7 @@ use Tests\Support\BuildsEngagements;
 use Tests\TestCase;
 
 /**
- * What tests/Fixtures/signing-race.php proves with six processes on MariaDB, held in place here on every database.
+ * What tests/fixtures/signing-race.php proves with six processes on MariaDB, held in place here on every database.
  */
 class OneChangeAtATimeTest extends TestCase
 {
