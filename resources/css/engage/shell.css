@@ -68,8 +68,6 @@ img.logo-on-dark { display: none; }
     --dsr-text-2: var(--ink-2);
     --dsr-text-3: var(--muted);
     --dsr-radius-panel: var(--r);
-    --dsr-filter-radius: var(--r);
-    --dsr-focus-ring: var(--focus);
 }
 .dh .dsw { --dsw-radius: var(--r); --dsw-focus: var(--focus); }
 /* The logo is the original artwork, a square that carries its own wordmark; only its height is chosen here. */

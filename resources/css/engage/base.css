@@ -26,7 +26,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; }
 [x-cloak] { display: none !important; }
 ::selection { background: var(--ink); color: var(--paper); }
 :focus { outline: none; }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+/* The Dot search pill (.dsr-filter) keeps its round ends, shadow and gold ring when focused (owner, 2026-12-15); :where()
+   keeps this rule as weak as it was for everything else. */
+:focus-visible:where(:not(.dsr-filter)) { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 .mono, .fig { font-family: var(--font-fig); font-feature-settings: 'zero' 1; letter-spacing: 0; overflow-wrap: anywhere; }
 .clause { font-family: var(--font-clause); line-height: 1.6; }
 .muted { color: var(--muted); }
