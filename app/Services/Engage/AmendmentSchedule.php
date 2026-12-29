@@ -9,7 +9,6 @@ use App\Models\Engagement;
 use App\Services\Pdf\PdfPageAppender;
 use App\Support\Engage\Actor;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Throwable;
 
@@ -58,7 +57,13 @@ class AmendmentSchedule
             throw new InvalidArgumentException('This PDF could not be combined with the schedule automatically. Download the schedule from the history, add it to your document and upload that as a new version.');
         }
 
-        return DB::transaction(function () use ($contract, $merged, $amendments, $actor, $userId, $engagement) {
+        return EngagementLock::run($engagement, function () use ($contract, $merged, $amendments, $actor, $userId, $engagement, $base) {
+            // Making the PDF takes a moment: someone else may have made this version, or added another, in the meantime.
+            $waiting = Amendment::whereIn('id', $amendments->pluck('id'))->where('status', 'accepted')->whereNull('applied_in_version_id')->count();
+            if ($waiting !== $amendments->count() || Contract::withoutGlobalScopes()->findOrFail($contract->id)->currentVersionRecord()?->id !== $base->id) {
+                throw new InvalidArgumentException('This document changed while the new version was being made. Reload the page and try again.');
+            }
+
             $version = $this->documents->addVersion($contract, $merged, 'Agreed amendments added as a schedule ('.$amendments->count().')', $actor, $userId);
             Amendment::whereIn('id', $amendments->pluck('id'))->update(['applied_in_version_id' => $version->id]);
             $this->states->sync($engagement, $actor);

@@ -26,6 +26,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use InvalidArgumentException;
 use Tests\Support\BuildsEngagements;
 use Tests\TestCase;
@@ -214,6 +215,33 @@ class NegotiationTest extends TestCase
         $this->assertSame($v1Bytes, Storage::disk('contracts')->get($v1->fresh()->file_path), 'version 1 is untouched');
         $this->assertSame(hash('sha256', $new), $v2->sha256);
         $this->assertNotSame(EngagementState::AwaitingAmendments, $this->state());
+    }
+
+    public function test_two_people_making_the_new_version_at_once_put_the_changes_in_once(): void
+    {
+        $a = $this->nego->propose($this->doc, $this->as($this->thandi), ['type' => 'replace', 'clause_ref' => '3.2', 'original_text' => '24 hours', 'proposed_text' => '12 hours']);
+        $this->nego->review($a, $this->owner(), 'accepted');
+        $v1 = $this->doc->currentVersionRecord();
+        $v1Bytes = Storage::disk('contracts')->get($v1->file_path);
+        $make = fn () => app(AmendmentSchedule::class)->createRevision($this->doc->fresh(), Actor::user($this->e->owner), $this->e->owner->id);
+        $before = $this->doc->versions()->count();
+        $first = true;
+        // While the first request is still making its PDF, a second one goes all the way through.
+        View::composer('pdf.amendment-schedule', function () use (&$first, $make): void {
+            if ($first) {
+                $first = false;
+                $make();
+            }
+        });
+
+        try {
+            $make();
+            $this->fail('The same changes went in twice.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('changed while', $e->getMessage());
+        }
+
+        $this->assertSame($before + 1, $this->doc->versions()->count());
     }
 
     public function test_a_revision_without_accepted_changes_is_refused(): void

@@ -12,7 +12,6 @@ use App\Models\SigningSigner;
 use App\Notifications\EngagementNotice;
 use App\Support\Engage\Actor;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -60,7 +59,7 @@ class SigningService
 
         $mode = $input['mode'] === 'parallel' ? 'parallel' : 'sequential';
 
-        return DB::transaction(function () use ($engagement, $contract, $version, $input, $mode, $actor, $userId) {
+        return EngagementLock::run($engagement, function () use ($engagement, $contract, $version, $input, $mode, $actor, $userId) {
             Contract::withoutGlobalScopes()->whereKey($contract->id)->lockForUpdate()->first();
 
             $active = SigningEnvelope::where('contract_id', $contract->id)->whereIn('status', ['draft', 'sent'])->first();
@@ -156,7 +155,7 @@ class SigningService
             ];
         }
 
-        DB::transaction(function () use ($envelope, $rows) {
+        EngagementLock::run($envelope->engagement_id, function () use ($envelope, $rows) {
             // Re-read under a lock: a send that lands between the check above and this write must win (EA-1, S-08).
             $locked = SigningEnvelope::whereKey($envelope->id)->lockForUpdate()->first();
             if (! $locked || ! $locked->isDraft()) {
@@ -178,7 +177,7 @@ class SigningService
         $engagement = Engagement::withoutGlobalScopes()->findOrFail($envelope->engagement_id);
         $contract = Contract::withoutGlobalScopes()->findOrFail($envelope->contract_id);
 
-        $sent = DB::transaction(function () use ($envelope, $engagement, $contract, $actor) {
+        $sent = EngagementLock::run($engagement, function () use ($envelope, $engagement, $contract, $actor) {
             $locked = SigningEnvelope::whereKey($envelope->id)->lockForUpdate()->first();
             if ($locked->status === 'sent') {
                 return $locked; // pressed twice: the first press already did it
@@ -319,7 +318,7 @@ class SigningService
         $signaturePng = $this->images->clean((string) ($payload['signature'] ?? ''));
         $initialsPng = ! empty($payload['initials']) ? $this->images->clean((string) $payload['initials']) : null;
 
-        $result = DB::transaction(function () use ($signer, $payload, $actor, $request, $internalSession, $engagement, $key, $method, $signaturePng, $initialsPng) {
+        $result = EngagementLock::run($engagement, function () use ($signer, $payload, $actor, $request, $internalSession, $engagement, $key, $method, $signaturePng, $initialsPng) {
             $envelope = SigningEnvelope::whereKey($signer->envelope_id)->lockForUpdate()->first();
             $row = SigningSigner::whereKey($signer->id)->lockForUpdate()->first();
 
@@ -421,7 +420,7 @@ class SigningService
     {
         $engagement = Engagement::withoutGlobalScopes()->findOrFail($signer->envelope->engagement_id);
 
-        DB::transaction(function () use ($signer, $reason, $actor, $engagement) {
+        EngagementLock::run($engagement, function () use ($signer, $reason, $actor, $engagement) {
             $envelope = SigningEnvelope::whereKey($signer->envelope_id)->lockForUpdate()->first();
             $row = SigningSigner::whereKey($signer->id)->lockForUpdate()->first();
             if ($envelope->status !== 'sent' || ! in_array($row->status, ['pending', 'notified', 'viewed'], true)) {
@@ -447,7 +446,7 @@ class SigningService
     {
         $engagement = Engagement::withoutGlobalScopes()->findOrFail($envelope->engagement_id);
 
-        DB::transaction(function () use ($envelope, $reason, $actor, $engagement) {
+        EngagementLock::run($engagement, function () use ($envelope, $reason, $actor, $engagement) {
             $locked = SigningEnvelope::whereKey($envelope->id)->lockForUpdate()->first();
             if (! in_array($locked->status, ['draft', 'sent'], true) || $locked->all_signed_at) {
                 throw new InvalidArgumentException('This signing request can no longer be cancelled.');
@@ -485,7 +484,7 @@ class SigningService
             throw new InvalidArgumentException('Pick someone who is part of this engagement.');
         }
 
-        $new = DB::transaction(function () use ($signer, $to, $actor, $engagement) {
+        $new = EngagementLock::run($engagement, function () use ($signer, $to, $actor, $engagement) {
             $envelope = SigningEnvelope::whereKey($signer->envelope_id)->lockForUpdate()->first();
             $row = SigningSigner::whereKey($signer->id)->lockForUpdate()->first();
             if ($envelope->status !== 'sent' || ! in_array($row->status, ['pending', 'notified', 'viewed'], true)) {
@@ -519,7 +518,7 @@ class SigningService
         $n = 0;
         foreach (SigningEnvelope::where('status', 'sent')->whereNull('all_signed_at')->where('expires_at', '<', now())->get() as $envelope) {
             $engagement = Engagement::withoutGlobalScopes()->find($envelope->engagement_id);
-            $expired = DB::transaction(function () use ($envelope, $engagement) {
+            $expired = EngagementLock::run($engagement, function () use ($envelope, $engagement) {
                 // A last signature may have landed since the list was read: only a request that is still unsigned and
                 // past its deadline under the lock expires (EA-1, S-19).
                 $locked = SigningEnvelope::whereKey($envelope->id)->lockForUpdate()->first();
