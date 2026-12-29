@@ -109,7 +109,7 @@ jobs:
       - name: The rules of the tables, as MariaDB made them
         run: |
           docker exec mariadb mariadb -h127.0.0.1 -uroot -N -B -e "
-            select 'RULE', 'column', table_name, column_name, column_type, is_nullable from information_schema.columns where table_schema = 'engage' order by table_name, ordinal_position;
+            select 'RULE', 'column', table_name, column_name, column_type, is_nullable, ifnull(collation_name, '') from information_schema.columns where table_schema = 'engage' order by table_name, ordinal_position;
             select 'RULE', 'json', table_name, constraint_name from information_schema.check_constraints where constraint_schema = 'engage' and check_clause like 'json_valid%';
             select 'RULE', 'unique', table_name, index_name, group_concat(column_name order by seq_in_index) from information_schema.statistics where table_schema = 'engage' and non_unique = 0 group by table_name, index_name;" | tee rules.tsv
           php scripts/database/check-sqlite-fits.php "$SOURCE" < rules.tsv
