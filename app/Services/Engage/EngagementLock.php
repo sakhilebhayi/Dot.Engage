@@ -9,8 +9,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * One change at a time in one engagement.
  *
- * SQLite lets one person write at a time, in the whole database. MariaDB does not: two people could read the same last line of the history, or
- * decide on the same signature, together. So every change that reads before it writes waits here for its turn. The engagement is always locked
+ * Two people can work in one engagement at the same moment, and what the second one read before its turn is then out of date. So every change that reads before it writes waits here for its turn. The engagement is always locked
  * before anything inside it (contract, signing request, meeting), so two changes can never wait for each other.
  */
 final class EngagementLock
