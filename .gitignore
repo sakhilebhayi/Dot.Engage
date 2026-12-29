@@ -18,6 +18,7 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/storage/backups
 # Dot.Engage private disk contents (keep directory structure via .gitkeep)
 /storage/app/private/contracts/*
 !/storage/app/private/contracts/.gitkeep

@@ -38,6 +38,11 @@ return new class extends Migration
 
     public function down(): void
     {
+        // MariaDB let the unique index take the place of the one behind the reference to contracts, so that one comes back first.
+        if (in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            Schema::table('contract_versions', fn (Blueprint $table) => $table->index('contract_id', 'contract_versions_contract_id_foreign'));
+        }
+
         Schema::table('contract_versions', function (Blueprint $table) {
             $table->dropUnique(['contract_id', 'version_number']);
             $table->dropColumn(['kind', 'sha256', 'size', 'page_count', 'mime', 'label', 'stampable']);

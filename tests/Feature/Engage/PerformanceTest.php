@@ -10,12 +10,14 @@ use App\Services\Engage\MeetingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BuildsEngagements;
+use Tests\Support\KnowsTheDatabase;
 use Tests\TestCase;
 
 /** EA-5: the meeting poll writes little, signalling stays small without the paused clean-up job, the desk is bounded. */
 class PerformanceTest extends TestCase
 {
     use BuildsEngagements, RefreshDatabase;
+    use KnowsTheDatabase;
 
     private function room(): array
     {
@@ -32,7 +34,7 @@ class PerformanceTest extends TestCase
         [, $meeting, $me] = $this->room();
         $writes = 0;
         DB::listen(function ($q) use (&$writes) {
-            if (str_starts_with(strtolower($q->sql), 'update "meeting_attendees"')) {
+            if (str_starts_with(strtolower(self::plainSql($q->sql)), 'update "meeting_attendees"')) {
                 $writes++;
             }
         });

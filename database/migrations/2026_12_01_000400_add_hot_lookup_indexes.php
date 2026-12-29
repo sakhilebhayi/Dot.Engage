@@ -17,6 +17,10 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('engagement_participants', fn (Blueprint $table) => $table->dropIndex(['email']));
+        // MariaDB let this index take the place of the one behind the reference to participants, so that one comes back first.
+        if (in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            Schema::table('engagement_approvals', fn (Blueprint $table) => $table->index('participant_id', 'engagement_approvals_participant_id_foreign'));
+        }
         Schema::table('engagement_approvals', fn (Blueprint $table) => $table->dropIndex(['participant_id', 'status']));
         Schema::table('meeting_signals', fn (Blueprint $table) => $table->dropIndex(['meeting_id', 'created_at']));
     }

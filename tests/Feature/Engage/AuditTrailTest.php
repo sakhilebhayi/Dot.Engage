@@ -7,6 +7,7 @@ use App\Services\Engage\AuditTrail;
 use App\Support\Engage\Actor;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BuildsEngagements;
 use Tests\TestCase;
@@ -69,6 +70,19 @@ class AuditTrailTest extends TestCase
         DB::table('engagement_audit_events')->where('engagement_id', $engagement->id)->delete();
     }
 
+    /** MariaDB saves everything when a trigger goes, so the rows and the missing trigger would stay behind: the next test starts with new tables. */
+    private function dropGuard(string $trigger): void
+    {
+        DB::unprepared('DROP TRIGGER '.$trigger);
+
+        if (DB::getDriverName() !== 'sqlite') {
+            RefreshDatabaseState::$migrated = false;
+            if (DB::transactionLevel() > 0 && ! DB::getPdo()->inTransaction()) {
+                DB::getPdo()->beginTransaction();
+            }
+        }
+    }
+
     public function test_a_row_forged_past_the_triggers_is_detected(): void
     {
         $engagement = $this->makeEngagement();
@@ -76,7 +90,7 @@ class AuditTrailTest extends TestCase
         $trail->record($engagement, 'comment.added', Actor::system('test'));
 
         // Someone with raw database access drops the triggers and rewrites history.
-        DB::unprepared('DROP TRIGGER engagement_audit_no_update');
+        $this->dropGuard('engagement_audit_no_update');
         DB::table('engagement_audit_events')->where('engagement_id', $engagement->id)->orderBy('id')->limit(1)
             ->update(['actor_label' => 'someone else']);
 
@@ -93,7 +107,7 @@ class AuditTrailTest extends TestCase
         $middle = $trail->record($engagement, 'b', Actor::system('t'));
         $trail->record($engagement, 'c', Actor::system('t'));
 
-        DB::unprepared('DROP TRIGGER engagement_audit_no_delete');
+        $this->dropGuard('engagement_audit_no_delete');
         DB::table('engagement_audit_events')->where('id', $middle->id)->delete();
 
         $this->assertFalse($trail->verify($engagement)['ok']);
