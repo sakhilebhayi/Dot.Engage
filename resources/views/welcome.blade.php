@@ -9,6 +9,9 @@
     <meta property="og:title" content="Dot.Engage: meet, agree and sign in one place">
     <meta property="og:description" content="Invite the other party, discuss the contract in the margin, approve changes and sign. No unnecessary emails, no separate video call.">
     <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Dot.Engage">
+    <meta property="og:url" content="{{ url('/') }}">
+    @include('partials.share-image')
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <x-dot-head />
